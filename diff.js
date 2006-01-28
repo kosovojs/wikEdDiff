@@ -12,6 +12,15 @@
  *
  */
 
+// <style type="text/css">\n';
+//   .previewBox { 'background-color: #f0f0f0;' }
+//   .diffDelete { 'font-weight: none; text-decoration: none; color: #ffffff; background-color: #990033;' }
+//   .diffInsert { 'font-weight: none; text-decoration: none; color: #ffffff; background-color: #009933;' }
+//   .diffBlock0 { 'background-color: #f0f0f0;' }
+//   .diffBlock1 { 'background-color: #cccccc;' }
+// </style>\n';
+
+
 function diff(oldText, newText) {
 
   var str = '';
