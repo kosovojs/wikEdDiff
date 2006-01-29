@@ -290,6 +290,26 @@ function diffHtml(text) {
   var j = 0;
   do {
 
+// detect block boundary
+    var identText = '';
+    if (text.newToOld[i] != j) {
+      if (text.newToOld[i] != null) {
+        j = text.newToOld[i];
+        identText += '</span><span class="diffBlock' + block + '">';
+        block = 1 - block;
+      }
+    }
+
+// collect consecutive identical text
+    while ( (i < text.newWords.length) && (j < text.oldWords.length) ) {
+      if ( (text.newToOld[i] == null) || (text.oldToNew[j] == null) ) {
+        break;
+      }
+      identText += escape(text.newWords[i]);
+      i ++;
+      j ++;
+    }
+
 // collect consecutive deletions
     var delText = '';
     while ( (text.oldToNew[j] == null) && (j < text.oldWords.length) ) {
@@ -302,24 +322,6 @@ function diffHtml(text) {
     while ( (text.newToOld[i] == null) && (i < text.newWords.length) ) {
       insText += text.newWords[i];
       i ++;
-    }
-
-// detect block boundary
-    var identText = '';
-    if (text.newToOld[i] != j) {
-      j = text.newToOld[i];
-      identText += '</span><span class="diffBlock' + block + '">';
-      block = 1 - block;
-    }
-
-// collect consecutive identical text
-    while ( (i < text.newWords.length) && (j < text.oldWords.length) ) {
-      if ( (text.newToOld[i] == null) || (text.oldToNew[j] == null) ) {
-        break;
-      }
-      identText += escape(text.newWords[i]);
-      i ++;
-      j ++;
     }
 
 // remove leading and trailing similarities betweein delText and ins from highlighting
@@ -343,6 +345,7 @@ function diffHtml(text) {
     }
 
 // output the identical text, deletions and inserts
+    outText += identText;
     outText += preText;
     if (delText != '') {
       delText = '<font class="diffDelete">' + escape(delText) + "</font>";
@@ -355,7 +358,6 @@ function diffHtml(text) {
       outText += insText;
     }
     outText += postText;
-    outText += identText;
 
   } while (i < text.newWords.length);
 
