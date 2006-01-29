@@ -1,5 +1,4 @@
-/*<pre><nowiki> */
-
+/* <pre><nowiki> */
 
 /*
  * JavaScript diff algorithm
