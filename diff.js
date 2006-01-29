@@ -156,44 +156,44 @@ function diff(text) {
 
 //  text = pass4(text);
 //  function pass4(text) {
-    for (i = 0; i < text.newWords.length - 1; i ++) {
+  for (i = 0; i < text.newWords.length - 1; i ++) {
 
 // find already connected pairs
-      if (text.newToOld[i] != null) {
-        j = text.newToOld[i];
+    if (text.newToOld[i] != null) {
+      j = text.newToOld[i];
 
 // check if the following words are not yet connected
-        if ( (text.newToOld[i + 1] == null) && (text.oldToNew[j + 1] == null) ) {
+      if ( (text.newToOld[i + 1] == null) && (text.oldToNew[j + 1] == null) ) {
 
 // if the following words are the same connect them
-          if ( text.newWords[i + 1] == text.oldWords[j + 1] ) {
-            text.newToOld[i + 1] = j + 1;
-            text.oldToNew[j + 1] = i + 1;
-          }
+        if ( text.newWords[i + 1] == text.oldWords[j + 1] ) {
+          text.newToOld[i + 1] = j + 1;
+          text.oldToNew[j + 1] = i + 1;
         }
       }
     }
+  }
 
 
 // pass 5: connect following identical words upwards
 
-    for (i = text.newWords.length - 1; i > 0; i --) {
+  for (i = text.newWords.length - 1; i > 0; i --) {
 
 // find already connected pairs
-      if (text.newToOld[i] != null) {
-        j = text.newToOld[i];
+    if (text.newToOld[i] != null) {
+      j = text.newToOld[i];
 
 // check if the preceeding words are not yet connected
-        if ( (text.newToOld[i - 1] == null) && (text.oldToNew[j - 1] == null) ) {
+      if ( (text.newToOld[i - 1] == null) && (text.oldToNew[j - 1] == null) ) {
 
 // if the preceeding words are the same connect them
-          if ( text.newWords[i - 1] == text.oldWords[j - 1] ) {
-            text.newToOld[i - 1] = j - 1;
-            text.oldToNew[j - 1] = i - 1;
-          }
+        if ( text.newWords[i - 1] == text.oldWords[j - 1] ) {
+          text.newToOld[i - 1] = j - 1;
+          text.oldToNew[j - 1] = i - 1;
         }
       }
     }
+  }
 
 
 // resolve unresolved regions caused by adding two common words at the
@@ -290,25 +290,6 @@ function diffHtml(text) {
   var j = 0;
   do {
 
-// collect consecutive identical text
-    var identText = '';
-    while ( i < text.newWords.length) {
-      if ( (text.newToOld[i] == null) || (text.oldToNew[j] == null) ) {
-        break;
-      }
-
-// detect block boundary
-      if (text.newToOld[i] != j) {
-        j = text.newToOld[i];
-        identText += '</span><span class="diffBlock' + block + '">';
-        block = 1 - block;
-      }
-
-      identText += escape(text.newWords[i]);
-      i ++;
-      j ++;
-    }
-
 // collect consecutive deletions
     var delText = '';
     while ( (text.oldToNew[j] == null) && (j < text.oldWords.length) ) {
@@ -321,6 +302,24 @@ function diffHtml(text) {
     while ( (text.newToOld[i] == null) && (i < text.newWords.length) ) {
       insText += text.newWords[i];
       i ++;
+    }
+
+// detect block boundary
+    var identText = '';
+    if (text.newToOld[i] != j) {
+      j = text.newToOld[i];
+      identText += '</span><span class="diffBlock' + block + '">';
+      block = 1 - block;
+    }
+
+// collect consecutive identical text
+    while ( (i < text.newWords.length) && (j < text.oldWords.length) ) {
+      if ( (text.newToOld[i] == null) || (text.oldToNew[j] == null) ) {
+        break;
+      }
+      identText += escape(text.newWords[i]);
+      i ++;
+      j ++;
     }
 
 // remove leading and trailing similarities betweein delText and ins from highlighting
@@ -344,7 +343,6 @@ function diffHtml(text) {
     }
 
 // output the identical text, deletions and inserts
-    outText += identText;
     outText += preText;
     if (delText != '') {
       delText = '<font class="diffDelete">' + escape(delText) + "</font>";
@@ -357,11 +355,13 @@ function diffHtml(text) {
       outText += insText;
     }
     outText += postText;
+    outText += identText;
 
   } while (i < text.newWords.length);
 
   outText += '</span>';
   outText = outText.replace(/  /g, ' &nbsp;');
+  outText = outText.replace(/$/g, '\n');
   outText = outText.replace(/\n/g, '<br>');
 
   return(outText);
@@ -372,9 +372,9 @@ function diffHtml(text) {
 
 function escape(text) {
 
+  text = text.replace(/&/g, "&amp;");
   text = text.replace(/</g, "&lt;");
   text = text.replace(/>/g, "&gt;");
-  text = text.replace(/&/g, "&amp;");
   text = text.replace(/"/g, "&quot;"); //"
 
   return(text);
