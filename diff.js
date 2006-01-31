@@ -1,5 +1,6 @@
 /* <pre><nowiki> */
 
+
 /*
  * JavaScript diff algorithm
  * by [[User:Cacycle]] (en.wikipedia.org)
@@ -9,30 +10,67 @@
  * Communications of the ACM 21(4):264 (1978)
  * http://doi.acm.org/10.1145/359460.359467
  *
+ * Additional post-pass 5 code for resolving islands caused by adding
+ * two common words at the end of sequences of common words
+ *
+ * Additional detection of block borders and color coding of moved blocks and their original position
+ *
+ * This code is used by [[User:Cacycle/editor.js]] ([[User:Cacycle/editor]])
+ * together with the following stylesheets and the global variable diffStyleMax
+ *
+ * Usage: var htmlText = diffString(oldText, newText);
+ *
  */
 
+
 // <style type="text/css">\n';
-//   .previewBox { 'background-color: #f0f0f0;' }
 //   .diffDelete { 'font-weight: none; text-decoration: none; color: #ffffff; background-color: #990033;' }
 //   .diffInsert { 'font-weight: none; text-decoration: none; color: #ffffff; background-color: #009933;' }
-//   .diffBlock0 { 'background-color: #f0f0f0;' }
-//   .diffBlock1 { 'background-color: #cccccc;' }
+//   .diffBlock0 { 'background-color: ##f0f0f0;' }
+//   .diffBlock1 { 'background-color: ##ffcc99;' }
+//   .diffBlock2 { 'background-color: ##ffff66;' }
+//   .diffBlock3 { 'background-color: ##b0ff90;' }
+//   .diffBlock4 { 'background-color: ##99ffff;' }
+//   .diffBlock5 { 'background-color: ##99ccff;' }
+//   .diffBlock6 { 'background-color: ##cc99ff;' }
+//   .diffBlock7 { 'background-color: ##ff99cc;' }
+//   .diffBlock8 { 'background-color: ##ffd040;' }
+//   .diffBlock9 { 'background-color: ##d0d0d0;' }
+//   .diffBlockButton0 { 'background-color: ##f0f0f0; font-size: smaller; padding: 0; border: solid 1px;' }
+//   .diffBlockButton1 { 'background-color: ##ffcc99; font-size: smaller; padding: 0; border: solid 1px;' }
+//   .diffBlockButton2 { 'background-color: ##ffff66; font-size: smaller; padding: 0; border: solid 1px;' }
+//   .diffBlockButton3 { 'background-color: ##b0ff90; font-size: smaller; padding: 0; border: solid 1px;' }
+//   .diffBlockButton4 { 'background-color: ##99ffff; font-size: smaller; padding: 0; border: solid 1px;' }
+//   .diffBlockButton5 { 'background-color: ##99ccff; font-size: smaller; padding: 0; border: solid 1px;' }
+//   .diffBlockButton6 { 'background-color: ##cc99ff; font-size: smaller; padding: 0; border: solid 1px;' }
+//   .diffBlockButton7 { 'background-color: ##ff99cc; font-size: smaller; padding: 0; border: solid 1px;' }
+//   .diffBlockButton8 { 'background-color: ##ffd040; font-size: smaller; padding: 0; border: solid 1px;' }
+//   .diffBlockButton9 { 'background-color: ##d0d0d0; font-size: smaller; padding: 0; border: solid 1px;' }
 // </style>\n';
+// diffStyleMax = 9;
 
 
 function diffString(oldText, newText) {
 
-// text: an object that holds all text datastructures
+// text: an object that holds all text related datastructures
 // text.newWords: consecutive words of the new text (N)
 // text.oldWords: consecutive words of the old text (O)
 // text.newToOld: array of corresponding word number in old text (NA)
 // text.oldToNew: array of corresponding word number in new text (OA)
   var text = new Object();
+
+// block: an object that holds block move information
+// block.newMovedBlock[border number]: block number of a block that has been moved here
+// block.newMovedLeft[border number]:  block number of a block that has been moved from here leftwards
+// block.newMovedRight[border number]: block number of a block that has been moved from here rightwards
+  var block = new Object();
+
   var outText;
 
   splitText(oldText, newText, text);
   diff(text);
-  outText = diffHtml(text);
+  detectBlocks(text, block);
+  outText = diffHtml(text, block);
 
   return(outText);
 }
@@ -45,8 +83,6 @@ function diffString(oldText, newText) {
 
 function splitText(oldText, newText, text) {
 
-// text.newWords: consecutive words of the new text (N)
-// text.oldWords: consecutive words of the old text (O)
   text.newWords = new Array();
   text.oldWords = new Array();
 
@@ -90,8 +126,6 @@ function diff(text) {
   symbol.toNew = new Array();
   symbol.toOld = new Array();
 
-// text.newToOld: array of corresponding word number in old text (NA)
-// text.oldToNew: array of corresponding word number in new text (OA)
   text.newToOld = new Array();
   text.oldToNew = new Array();
 
@@ -153,8 +187,6 @@ function diff(text) {
 
 // pass 4: connect following identical words downwards
 
-//  text = pass4(text);
-//  function pass4(text) {
   for (i = 0; i < text.newWords.length - 1; i ++) {
 
 // find already connected pairs
@@ -172,7 +204,6 @@ function diff(text) {
       }
     }
   }
-
 
 // pass 5: connect following identical words upwards
 
@@ -193,7 +224,6 @@ function diff(text) {
       }
     }
   }
-
 
 // resolve unresolved regions caused by adding two common words at the
 // end of sequences of common words by pairwise comparison
@@ -276,26 +306,56 @@ function diff(text) {
 // diffHtml: process diff data into formatted html text
 // input: text.newWords and text.oldWords, arrays containing the texts in arrays of words
 //        text.newToOld and text.oldToNew, containing the line numbers in the other version
+//        block data structure
 // returns: outText, a html string
 
-function diffHtml(text) {
+function diffHtml(text, block) {
 
-  var outText;
+  var outText = '';
 
-  var block = 1;
-  outText = '<span class="diffBlock0">';
+  var i;
+  var j;
+  var k;
 
-  var i = 0;
-  var j = 0;
+  var blockNumber = 0;
+  var identCssText = '';
+  var diffStyle;
+  i = 0;
+  j = 0;
   do {
 
 // detect block boundary
     var identText = '';
-    if (text.newToOld[i] != j) {
-      if (text.newToOld[i] != null) {
+    if ( (text.newToOld[i] != j) || (i == 0) ) {
+      if ( (text.newToOld[i] != null) && (text.oldToNew[j] != null) ) {
         j = text.newToOld[i];
-        identText += '</span><span class="diffBlock' + block + '">';
-        block = 1 - block;
+
+// get the block color
+        if (blockNumber < diffStyleMax) {
+          diffStyle = blockNumber;
+        }
+        else {
+          diffStyle = diffStyleMax;
+        }
+
+// block moved right
+        if (block.newMovedRight[blockNumber] > 0) {
+          outText += '<input type="button" value="' + blockMoveRight + '" class="diffBlockButton' + block.newMovedRight[diffStyle] + '">';// + blockMoveRight + '</span>';
+        }
+
+// block moved left
+        if (block.newMovedLeft[blockNumber - 1] > 0) {
+          outText += '<input type="button" value="' + blockMoveLeft + '" class="diffBlockButton' + block.newMovedLeft[diffStyle] + '">';// + blockMoveLeft + '</span>';
+        }
+
+// check if a block starts here
+        if ( block.newMovedBlock[blockNumber] > 0 ) {
+          identCssText = '<span class="diffBlock' + block.newMovedBlock[blockNumber] + '" id="diffBlock' + block.newMovedBlock[diffStyle] + '">';
+        }
+        else {
+          identCssText = '<span class="diffBlock0">';
+        }
+        blockNumber ++;
       }
     }
 
@@ -304,7 +364,10 @@ function diffHtml(text) {
       if ( (text.newToOld[i] == null) || (text.oldToNew[j] == null) ) {
         break;
       }
-      identText += escape(text.newWords[i]);
+      if (text.newToOld[i] != j) {
+        break;
+      }
+      identText += text.newWords[i];
       i ++;
       j ++;
     }
@@ -344,15 +407,17 @@ function diffHtml(text) {
     }
 
 // output the identical text, deletions and inserts
-    outText += identText;
+    if (identText != '') {
+      outText += identCssText + escape(identText) + '</span>';
+    }
     outText += preText;
     if (delText != '') {
-      delText = '<font class="diffDelete">' + escape(delText) + "</font>";
+      delText = '<span class="diffDelete">' + escape(delText) + "</span>";
       delText = delText.replace(/\n/g, '&para;<br>');
       outText += delText;
     }
     if (insText != '') {
-      insText = '<font class="diffInsert">' + escape(insText) + "</font>";
+      insText = '<span class="diffInsert">' + escape(insText) + "</span>";
       insText = insText.replace(/\n/g, '&para;<br>');
       outText += insText;
     }
@@ -361,8 +426,13 @@ function diffHtml(text) {
   } while (i < text.newWords.length);
 
   outText += '</span>';
+
+// block moved left
+  if (block.newMovedLeft[blockNumber - 1] > 0) {
+    outText += '<span class="diffBlock' + block.newMovedLeft[blockNumber - 1] + '">' + blockMoveLeft + '</span>';
+  }
+
   outText = outText.replace(/  /g, ' &nbsp;');
-  outText = outText.replace(/$/g, '\n');
   outText = outText.replace(/\n/g, '<br>');
 
   return(outText);
@@ -379,6 +449,158 @@ function escape(text) {
   text = text.replace(/"/g, "&quot;"); //"
 
   return(text);
+}
+
+
+// detectBlocks: detects block borders, detects moved blocks
+// input: text object, block object
+// returns: block object
+
+function detectBlocks(text, block) {
+
+  block.oldStart  = new Array;
+  block.oldToNew  = new Array;
+  block.oldLength = new Array;
+  block.newStart  = new Array;
+  block.newLength = new Array;
+  block.newNumber = new Array;
+  block.newMovedBlock = new Array;
+  block.newMovedLeft  = new Array;
+  block.newMovedRight = new Array;
+
+  var i;
+  var j;
+
+  var blockNumber = 0;
+  var wordCounter = 0;
+
+// get old text block order
+  j = 0;
+  i = 0;
+  do {
+
+// detect block boundaries on old text
+    if ( (text.oldToNew[j] != i) || (j == 0) ) {
+      if ( (text.newToOld[i] != null) && (text.oldToNew[j] != null) ) {
+        i = text.oldToNew[j];
+        if (blockNumber > 0) {
+          block.oldLength[blockNumber - 1] = wordCounter;
+          wordCounter = 0;
+        }
+        block.oldStart[blockNumber] = j;
+        block.oldToNew[blockNumber] = text.oldToNew[j];
+        blockNumber ++;
+      }
+    }
+
+// jump over identical pairs
+    while ( (i < text.newWords.length) && (j < text.oldWords.length) ) {
+      if ( (text.newToOld[i] == null) || (text.oldToNew[j] == null) ) {
+        break;
+      }
+      if (text.oldToNew[j] != i) {
+        break;
+      }
+      i ++;
+      j ++;
+      wordCounter ++;
+    }
+
+// jump over consecutive deletions
+    while ( (text.oldToNew[j] == null) && (j < text.oldWords.length) ) {
+      j ++;
+    }
+
+// jump over consecutive inserts
+    while ( (text.newToOld[i] == null) && (i < text.newWords.length) ) {
+      i ++;
+    }
+  } while (j < text.oldWords.length);
+
+  block.oldLength[blockNumber - 1] = wordCounter;
+
+// get the block order in the new text
+  var lastMin;
+  var currMinIndex;
+  lastMin = null;
+
+// sort the data by increasing start numbers into new text block info
+  for (i = 0; i < blockNumber; i ++) {
+    currMin = null;
+    for (j = 0; j < blockNumber; j ++) {
+      curr = block.oldToNew[j];
+      if ( (curr > lastMin) || (lastMin == null) ) {
+        if ( (curr < currMin) || (currMin == null) ) {
+          currMin = curr;
+          currMinIndex = j;
+        }
+      }
+    }
+    block.newStart[i] = block.oldToNew[currMinIndex];
+    block.newLength[i] = block.oldLength[currMinIndex];
+    block.newNumber[i] = currMinIndex;
+    lastMin = currMin;
+  }
+
+// detect not moved blocks
+  for (i = 0; i < blockNumber; i ++) {
+    if (block.newMovedBlock[i] == null) {
+      if (block.newNumber[i] == i) {
+        block.newMovedBlock[i] = 0;
+      }
+    }
+  }
+
+// detect switches of neighbouring blocks
+  for (i = 0; i < blockNumber - 1; i ++) {
+    if (block.newMovedBlock[i] == null) {
+      if (block.newNumber[i] == block.newNumber[i + 1] + 1) {
+        if ( (block.newNumber[i + 1] != block.newNumber[i + 2] + 2) || (i + 2 >= blockNumber) )  {
+
+// the shorter one is declared the moved one
+          if (block.newLength[i] < block.newLength[i + 1]) {
+            block.newMovedBlock[i] = 1;
+            block.newMovedBlock[i + 1] = 0;
+          }
+          else {
+            block.newMovedBlock[i] = 0;
+            block.newMovedBlock[i + 1] = 1;
+          }
+        }
+      }
+    }
+  }
+
+// mark all others as moved and number the moved blocks
+  j = 1;
+  for (i = 0; i < blockNumber; i ++) {
+    if ( (block.newMovedBlock[i] == null) || (block.newMovedBlock[i] == 1) ) {
+      block.newMovedBlock[i] = j++;
+    }
+  }
+
+// check if a block has been moved from this block border
+  for (i = 0; i < blockNumber; i ++) {
+    for (j = 0; j < blockNumber; j ++) {
+
+      if (block.newNumber[j] == i) {
+        if (block.newMovedBlock[j] > 0) {
+
+// block moved right
+          if (block.newNumber[j] < j) {
+            block.newMovedRight[i] = block.newMovedBlock[j];
+          }
+
+// block moved left
+          else {
+            block.newMovedLeft[i] = block.newMovedBlock[j];
+          }
+        }
+      }
+    }
+  }
+
+  return;
 }
 
 
