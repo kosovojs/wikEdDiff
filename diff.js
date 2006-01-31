@@ -326,8 +326,8 @@ function diffHtml(text, block) {
 
 // detect block boundary
     var identText = '';
-    if ( (text.newToOld[i] != j) || (i == 0) ) {
-      if ( (text.newToOld[i] != null) && (text.oldToNew[j] != null) ) {
+    if (text.newToOld[i] != j) {
+      if (text.newToOld[i] != null) {
         j = text.newToOld[i];
 
 // block moved right
@@ -336,7 +336,7 @@ function diffHtml(text, block) {
           if (movedBlock >= diffStyleMax) {
             movedBlock = diffStyleMax;
           }
-          outText += '<input type="button" value="' + blockMoveRight + '" class="diffBlockButton' + movedBlock + '">';// + blockMoveRight + '</span>';
+          outText += '<input type="button" value="' + blockMoveRight + '" class="diffBlockButton' + movedBlock + '">';
         }
 
 // block moved left
@@ -345,7 +345,7 @@ function diffHtml(text, block) {
           if (movedBlock >= diffStyleMax) {
             movedBlock = diffStyleMax;
           }
-          outText += '<input type="button" value="' + blockMoveLeft + '" class="diffBlockButton' + movedBlock + '">';// + blockMoveLeft + '</span>';
+          outText += '<input type="button" value="' + blockMoveLeft + '" class="diffBlockButton' + movedBlock + '">';
         }
 
 // check if a block starts here
@@ -429,11 +429,15 @@ function diffHtml(text, block) {
 
   } while (i < text.newWords.length);
 
-  outText += '</span>';
+  outText += '\n</span>';
 
 // block moved left
-  if (block.newMovedLeft[blockNumber - 1] > 0) {
-    outText += '<span class="diffBlock' + block.newMovedLeft[blockNumber - 1] + '">' + blockMoveLeft + '</span>';
+  movedBlock = block.newMovedLeft[blockNumber - 1];
+  if (movedBlock > 0) {
+    if (movedBlock >= diffStyleMax) {
+      movedBlock = diffStyleMax;
+    }
+    outText += '<input type="button" value="' + blockMoveLeft + '" class="diffBlockButton' + movedBlock + '">';
   }
 
   outText = outText.replace(/  /g, ' &nbsp;');
@@ -471,7 +475,6 @@ function detectBlocks(text, block) {
   block.newMovedBlock = new Array;
   block.newMovedLeft  = new Array;
   block.newMovedRight = new Array;
-
   var i;
   var j;
 
@@ -484,8 +487,8 @@ function detectBlocks(text, block) {
   do {
 
 // detect block boundaries on old text
-    if ( (text.oldToNew[j] != i) || (j == 0) ) {
-      if ( (text.newToOld[i] != null) && (text.oldToNew[j] != null) ) {
+    if ( (text.oldToNew[j] != i) ) {
+      if (text.oldToNew[j] != null) {
         i = text.oldToNew[j];
         if (blockNumber > 0) {
           block.oldLength[blockNumber - 1] = wordCounter;
@@ -557,9 +560,9 @@ function detectBlocks(text, block) {
 
 // detect switches of neighbouring blocks
   for (i = 0; i < blockNumber - 1; i ++) {
-    if (block.newMovedBlock[i] == null) {
-      if (block.newNumber[i] == block.newNumber[i + 1] + 1) {
-        if ( (block.newNumber[i + 1] != block.newNumber[i + 2] + 2) || (i + 2 >= blockNumber) )  {
+    if ( (block.newMovedBlock[i] == null) && (block.newMovedBlock[i + 1] == null) ) {
+      if (block.newNumber[i] - block.newNumber[i + 1] == 1) {
+        if ( (block.newNumber[i + 1] - block.newNumber[i + 2] != 1) || (i + 2 >= blockNumber) )  {
 
 // the shorter one is declared the moved one
           if (block.newLength[i] < block.newLength[i + 1]) {
