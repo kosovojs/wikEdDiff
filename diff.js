@@ -319,7 +319,7 @@ function diffHtml(text, block) {
 
   var blockNumber = 0;
   var identCssText = '';
-  var diffStyle;
+  var movedBlock;
   i = 0;
   j = 0;
   do {
@@ -330,27 +330,31 @@ function diffHtml(text, block) {
       if ( (text.newToOld[i] != null) && (text.oldToNew[j] != null) ) {
         j = text.newToOld[i];
 
-// get the block color
-        if (blockNumber < diffStyleMax) {
-          diffStyle = blockNumber;
-        }
-        else {
-          diffStyle = diffStyleMax;
-        }
-
 // block moved right
-        if (block.newMovedRight[blockNumber] > 0) {
-          outText += '<input type="button" value="' + blockMoveRight + '" class="diffBlockButton' + block.newMovedRight[diffStyle] + '">';// + blockMoveRight + '</span>';
+        movedBlock = block.newMovedRight[blockNumber];
+        if (movedBlock > 0) {
+          if (movedBlock >= diffStyleMax) {
+            movedBlock = diffStyleMax;
+          }
+          outText += '<input type="button" value="' + blockMoveRight + '" class="diffBlockButton' + block.newMovedRight[movedBlock] + '">';// + blockMoveRight + '</span>';
         }
 
 // block moved left
-        if (block.newMovedLeft[blockNumber - 1] > 0) {
-          outText += '<input type="button" value="' + blockMoveLeft + '" class="diffBlockButton' + block.newMovedLeft[diffStyle] + '">';// + blockMoveLeft + '</span>';
+        movedBlock = block.newMovedLeft[blockNumber - 1];
+        if (movedBlock > 0) {
+          if (movedBlock >= diffStyleMax) {
+            movedBlock = diffStyleMax;
+          }
+          outText += '<input type="button" value="' + blockMoveLeft + '" class="diffBlockButton' + block.newMovedLeft[movedBlock] + '">';// + blockMoveLeft + '</span>';
         }
 
 // check if a block starts here
-        if ( block.newMovedBlock[blockNumber] > 0 ) {
-          identCssText = '<span class="diffBlock' + block.newMovedBlock[blockNumber] + '" id="diffBlock' + block.newMovedBlock[diffStyle] + '">';
+        movedBlock = block.newMovedBlock[blockNumber];
+        if (movedBlock > 0) {
+          if (movedBlock >= diffStyleMax) {
+            movedBlock = diffStyleMax;
+          }
+          identCssText = '<span class="diffBlock' + block.newMovedBlock[blockNumber] + '" id="diffBlock' + block.newMovedBlock[movedBlock] + '">';
         }
         else {
           identCssText = '<span class="diffBlock0">';
