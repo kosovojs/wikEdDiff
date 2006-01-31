@@ -336,7 +336,7 @@ function diffHtml(text, block) {
           if (movedBlock >= diffStyleMax) {
             movedBlock = diffStyleMax;
           }
-          outText += '<input type="button" value="' + blockMoveRight + '" class="diffBlockButton' + block.newMovedRight[movedBlock] + '">';// + blockMoveRight + '</span>';
+          outText += '<input type="button" value="' + blockMoveRight + '" class="diffBlockButton' + movedBlock + '">';// + blockMoveRight + '</span>';
         }
 
 // block moved left
@@ -345,7 +345,7 @@ function diffHtml(text, block) {
           if (movedBlock >= diffStyleMax) {
             movedBlock = diffStyleMax;
           }
-          outText += '<input type="button" value="' + blockMoveLeft + '" class="diffBlockButton' + block.newMovedLeft[movedBlock] + '">';// + blockMoveLeft + '</span>';
+          outText += '<input type="button" value="' + blockMoveLeft + '" class="diffBlockButton' + movedBlock + '">';// + blockMoveLeft + '</span>';
         }
 
 // check if a block starts here
@@ -354,7 +354,7 @@ function diffHtml(text, block) {
           if (movedBlock >= diffStyleMax) {
             movedBlock = diffStyleMax;
           }
-          identCssText = '<span class="diffBlock' + block.newMovedBlock[blockNumber] + '" id="diffBlock' + block.newMovedBlock[movedBlock] + '">';
+          identCssText = '<span class="diffBlock' + block.newMovedBlock[blockNumber] + '" id="diffBlock' + movedBlock + '">';
         }
         else {
           identCssText = '<span class="diffBlock0">';
