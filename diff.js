@@ -41,7 +41,7 @@ var styleDiffColor  = styleDiffColor  || [
   'background-color: #d0d0d0;'
 ];
 
-// html for block move indicators
+// html for block move indicators, {block} is replaced by the block number
 var htmlMovedRight = htmlMovedRight || '<input type="button" value="&gt;" class="diffMoved{block}">';
 var htmlMovedLeft  = htmlMovedLeft  || '<input type="button" value="&lt;" class="diffMoved{block}">';
 var htmlBlockStart = htmlBlockStart || '<span class="diffBlock{block}">';
