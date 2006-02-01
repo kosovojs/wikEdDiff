@@ -20,34 +20,57 @@
  *
  * Usage: var htmlText = diffString(oldText, newText);
  *
+ * To install the style sheets you have to run: SetupDiff();
+ * (This is already done during the installation of the editor extension SetupEditor())
+ *
  */
 
+// css for diff view elements
+var styleDiffDelete = styleDiffDelete || 'font-weight: none; text-decoration: none; color: #ffffff; background-color: #990033;';
+var styleDiffInsert = styleDiffInsert || 'font-weight: none; text-decoration: none; color: #ffffff; background-color: #009933;';
+var styleDiffMoved  = styleDiffMoved  || 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px';
+var styleDiffColor  = styleDiffColor  || [
+  'background-color: #ffff44;',
+  'background-color: #b0ff90;',
+  'background-color: #ffcc99;',
+  'background-color: #99ffff;',
+  'background-color: #99ccff;',
+  'background-color: #cc99ff;',
+  'background-color: #ff99cc;',
+  'background-color: #ffd040;',
+  'background-color: #d0d0d0;'
+];
 
-// <style type="text/css">\n';
-//   .diffDelete { 'font-weight: none; text-decoration: none; color: #ffffff; background-color: #990033;' }
-//   .diffInsert { 'font-weight: none; text-decoration: none; color: #ffffff; background-color: #009933;' }
-//   .diffBlock0 { 'background-color: ##f0f0f0;' }
-//   .diffBlock1 { 'background-color: ##ffcc99;' }
-//   .diffBlock2 { 'background-color: ##ffff66;' }
-//   .diffBlock3 { 'background-color: ##b0ff90;' }
-//   .diffBlock4 { 'background-color: ##99ffff;' }
-//   .diffBlock5 { 'background-color: ##99ccff;' }
-//   .diffBlock6 { 'background-color: ##cc99ff;' }
-//   .diffBlock7 { 'background-color: ##ff99cc;' }
-//   .diffBlock8 { 'background-color: ##ffd040;' }
-//   .diffBlock9 { 'background-color: ##d0d0d0;' }
-//   .diffBlockButton0 { 'background-color: ##f0f0f0; font-size: smaller; padding: 0; border: solid 1px;' }
-//   .diffBlockButton1 { 'background-color: ##ffcc99; font-size: smaller; padding: 0; border: solid 1px;' }
-//   .diffBlockButton2 { 'background-color: ##ffff66; font-size: smaller; padding: 0; border: solid 1px;' }
-//   .diffBlockButton3 { 'background-color: ##b0ff90; font-size: smaller; padding: 0; border: solid 1px;' }
-//   .diffBlockButton4 { 'background-color: ##99ffff; font-size: smaller; padding: 0; border: solid 1px;' }
-//   .diffBlockButton5 { 'background-color: ##99ccff; font-size: smaller; padding: 0; border: solid 1px;' }
-//   .diffBlockButton6 { 'background-color: ##cc99ff; font-size: smaller; padding: 0; border: solid 1px;' }
-//   .diffBlockButton7 { 'background-color: ##ff99cc; font-size: smaller; padding: 0; border: solid 1px;' }
-//   .diffBlockButton8 { 'background-color: ##ffd040; font-size: smaller; padding: 0; border: solid 1px;' }
-//   .diffBlockButton9 { 'background-color: ##d0d0d0; font-size: smaller; padding: 0; border: solid 1px;' }
-// </style>\n';
-// diffStyleMax = 9;
+// html for block move indicators
+var htmlMovedRight = htmlMovedRight || '<input type="button" value="&gt;" class="diffMoved{block}">';
+var htmlMovedLeft  = htmlMovedLeft  || '<input type="button" value="&lt;" class="diffMoved{block}">';
+var htmlBlockStart = htmlBlockStart || '<span class="diffBlock{block}">';
+var htmlBlockEnd   = htmlBlockEnd   || '</span>';
+
+
+// install style sheets
+
+var diffStyleMax;
+function SetupDiff() {
+
+  var insert = document.getElementsByTagName('head')[0];
+  if (insert != null) {
+    var html = '';
+    html += '<style type="text/css">\n';
+    html += '.diffDelete { ' + styleDiffDelete + ' }\n';
+    html += '.diffInsert { ' + styleDiffInsert + ' }\n';
+    i = 0;
+    while (styleDiffColor[i] != null) {
+      html += '.diffBlock' + (i + 1) + ' { ' + styleDiffColor[i] + ' }\n';
+      html += '.diffMoved' + (i + 1) + ' { ' + styleDiffColor[i] + ' ' + styleDiffMoved + ' }\n';
+      i ++;
+    }
+    diffStyleMax = i;
+    html += '</style>\n';
+    insert.innerHTML += html;
+  }
+  return;
+}
 
 
 function diffString(oldText, newText) {
@@ -318,8 +341,11 @@ function diffHtml(text, block) {
   var k;
 
   var blockNumber = 0;
-  var identCssText = '';
+  var identBlockStart = '';
+  var identBlockEnd = '';
   var movedBlock;
+  var html;
+
   i = 0;
   j = 0;
   do {
@@ -336,7 +362,7 @@ function diffHtml(text, block) {
           if (movedBlock >= diffStyleMax) {
             movedBlock = diffStyleMax;
           }
-          outText += '<input type="button" value="' + blockMoveRight + '" class="diffBlockButton' + movedBlock + '">';
+          outText += htmlMovedRight.replace(/\{block\}/, movedBlock);
         }
 
 // block moved left
@@ -345,7 +371,7 @@ function diffHtml(text, block) {
           if (movedBlock >= diffStyleMax) {
             movedBlock = diffStyleMax;
           }
-          outText += '<input type="button" value="' + blockMoveLeft + '" class="diffBlockButton' + movedBlock + '">';
+          outText += htmlMovedLeft.replace(/\{block\}/, movedBlock);
         }
 
 // check if a block starts here
@@ -354,10 +380,12 @@ function diffHtml(text, block) {
           if (movedBlock >= diffStyleMax) {
             movedBlock = diffStyleMax;
           }
-          identCssText = '<span class="diffBlock' + block.newMovedBlock[blockNumber] + '" id="diffBlock' + movedBlock + '">';
+          identBlockStart = htmlBlockStart.replace(/\{block\}/, block.newMovedBlock[blockNumber]);
+          identBlockEnd = htmlBlockEnd.replace(/\{block\}/, block.newMovedBlock[blockNumber]);
         }
         else {
-          identCssText = '<span class="diffBlock0">';
+          identBlockStart = '';
+          identBlockEnd = '';
         }
         blockNumber ++;
       }
@@ -412,16 +440,16 @@ function diffHtml(text, block) {
 
 // output the identical text, deletions and inserts
     if (identText != '') {
-      outText += identCssText + escape(identText) + '</span>';
+      outText += identBlockStart + escape(identText) + identBlockEnd;
     }
     outText += preText;
     if (delText != '') {
-      delText = '<span class="diffDelete">' + escape(delText) + "</span>";
+      delText = '<del class="diffDelete">' + escape(delText) + "</del>";
       delText = delText.replace(/\n/g, '&para;<br>');
       outText += delText;
     }
     if (insText != '') {
-      insText = '<span class="diffInsert">' + escape(insText) + "</span>";
+      insText = '<ins class="diffInsert">' + escape(insText) + "</ins>";
       insText = insText.replace(/\n/g, '&para;<br>');
       outText += insText;
     }
@@ -429,16 +457,16 @@ function diffHtml(text, block) {
 
   } while (i < text.newWords.length);
 
-  outText += '\n</span>';
-
 // block moved left
   movedBlock = block.newMovedLeft[blockNumber - 1];
   if (movedBlock > 0) {
     if (movedBlock >= diffStyleMax) {
       movedBlock = diffStyleMax;
     }
-    outText += '<input type="button" value="' + blockMoveLeft + '" class="diffBlockButton' + movedBlock + '">';
+    outText += htmlMovedLeft.replace(/\{block\}/, movedBlock);
   }
+
+  outText += '\n';
 
   outText = outText.replace(/  /g, ' &nbsp;');
   outText = outText.replace(/\n/g, '<br>');
