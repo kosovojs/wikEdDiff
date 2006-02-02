@@ -353,7 +353,7 @@ function diffHtml(text, block) {
 // detect block boundary
     var identText = '';
     if (text.newToOld[i] != j) {
-      if (text.newToOld[i] != null) {
+      if ( (text.newToOld[i] != null) && ( (text.oldToNew[j] != null) || (j >= text.oldWords.length) ) ) {
         j = text.newToOld[i];
 
 // block moved right
@@ -516,7 +516,7 @@ function detectBlocks(text, block) {
 
 // detect block boundaries on old text
     if ( (text.oldToNew[j] != i) ) {
-      if (text.oldToNew[j] != null) {
+      if ( (text.oldToNew[j] != null) && ( (text.newToOld[i] != null) || (i >= text.newWords.length) ) ) {
         i = text.oldToNew[j];
         if (blockNumber > 0) {
           block.oldLength[blockNumber - 1] = wordCounter;
