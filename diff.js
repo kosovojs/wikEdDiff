@@ -58,8 +58,8 @@ block: an object that holds block move information
 */
 
 // css for diff view elements
-var styleDelete = styleDelete || 'font-weight: none; text-decoration: none; color: #ffffff; background-color: #990033;';
-var styleInsert = styleInsert || 'font-weight: none; text-decoration: none; color: #ffffff; background-color: #009933;';
+var styleDelete = styleDelete || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #990033;';
+var styleInsert = styleInsert || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #009933;';
 var styleMoved  = styleMoved  || 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px';
 var styleColor  = styleColor  || [
 	'background-color: #ffff44;',
