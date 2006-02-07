@@ -23,6 +23,8 @@ This code is used by [[User:Cacycle/editor.js]] ([[User:Cacycle/editor]]).
 Usage: var htmlText = diffString(oldText, newText);
 To install the style sheets you have to run: SetupDiff(); (not needed for editor)
 
+This code has been released into the public domain.
+
 Datastructures:
 
 text: an object that holds all text related datastructures
