@@ -131,7 +131,7 @@ function SetupDiff() {
 }
 
 
-// diffString: main program
+// stringDiff: main program
 // input: oldText, newText, strings containing the texts
 // returns: html diff
 
@@ -195,7 +195,7 @@ function splitText(oldText, newText, text) {
 }
 
 
-// diff: calculate diff information
+// textDiff: calculate diff information
 // input: text.newWords and text.oldWords, arrays containing the texts in arrays of words
 // optionally for recursive calls: newStart, newEnd, oldStart, oldEnd, recursionLevel
 // changes: text.newToOld and text.oldToNew, containing the line numbers in the other version
