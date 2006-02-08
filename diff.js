@@ -115,8 +115,8 @@ function SetupDiff() {
 	if (insert != null) {
 		var html = '';
 		html += '<style type="text/css">\n';
-		html += '.diffDelete { ' + styleDelete + ' }\n';
-		html += '.diffInsert { ' + styleInsert + ' }\n';
+		html += '.diffDel { ' + styleDelete + ' }\n';
+		html += '.diffIns { ' + styleInsert + ' }\n';
 		i = 0;
 		while (styleColor[i] != null) {
 			html += '.diffBlock' + (i + 1) + ' { ' + styleColor[i] + ' }\n';
@@ -454,7 +454,7 @@ function diffHtml(text, block) {
 
 // mark block as inserted text
 					if (block.newWords[blockNumber] < blockMinLength) {
-						identStart = '<' + insTag + ' class="diffInsert">';
+						identStart = '<' + insTag + ' class="diffIns">';
 						identEnd = '</' + insTag + '>';
 					}
 
@@ -499,7 +499,7 @@ function diffHtml(text, block) {
 					str += text.newWords[n];
 				}
 				str = str.replace(/\n/g, '&para;<br>');
-				blockText += '<' + delTag + ' class="diffDelete">' + escape(str) + '</' + delTag + '>';
+				blockText += '<' + delTag + ' class="diffDel">' + escape(str) + '</' + delTag + '>';
 			}
 
 // add a placeholder / move direction indicator
@@ -572,12 +572,12 @@ function diffHtml(text, block) {
 		}
 		outText += preText;
 		if (delText != '') {
-			delText = '<' + delTag + ' class="diffDelete">' + escape(delText) + '</' + delTag + '>';
+			delText = '<' + delTag + ' class="diffDel">' + escape(delText) + '</' + delTag + '>';
 			delText = delText.replace(/\n/g, '&para;<br>');
 			outText += delText;
 		}
 		if (insText != '') {
-			insText = '<' + insTag + ' class="diffInsert">' + escape(insText) + '</' + insTag + '>';
+			insText = '<' + insTag + ' class="diffIns">' + escape(insText) + '</' + insTag + '>';
 			insText = insText.replace(/\n/g, '&para;<br>');
 			outText += insText;
 		}
