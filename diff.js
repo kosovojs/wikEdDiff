@@ -20,7 +20,7 @@ http://doi.acm.org/10.1145/359460.359467
 
 This code is used by [[User:Cacycle/editor.js]] ([[User:Cacycle/editor]]).
 
-Usage: var htmlText = diffString(oldText, newText);
+Usage: var htmlText = stringDiff(oldText, newText);
 To install the style sheets you have to run: SetupDiff(); (not needed for editor)
 
 This code has been released into the public domain.
@@ -135,7 +135,7 @@ function SetupDiff() {
 // input: oldText, newText, strings containing the texts
 // returns: html diff
 
-function diffString(oldText, newText) {
+function stringDiff(oldText, newText) {
 
 	var text = {};
 	text.newWords = [];
