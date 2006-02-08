@@ -150,7 +150,7 @@ function diffString(oldText, newText) {
 	splitText(oldText, newText, text);
 
 // calculate diff information
-	diff(text);
+	textDiff(text);
 
 //detect block borders and moved blocks
 	detectBlocks(text, block);
@@ -200,7 +200,7 @@ function splitText(oldText, newText, text) {
 // optionally for recursive calls: newStart, newEnd, oldStart, oldEnd, recursionLevel
 // changes: text.newToOld and text.oldToNew, containing the line numbers in the other version
 
-function diff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
+function textDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 	symbol = new Object();
 	symbol.newCtr = [];
@@ -341,7 +341,7 @@ function diff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 				if ( (iLength > 0) && (jLength > 0) ) {
 					if ( (iLength > 1) || (jLength > 1) ) {
 						if ( (iStart != newStart) || (iEnd != newEnd) || (jStart != oldStart) || (jEnd != oldEnd) ) {
-							diff(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
+							textDiff(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
 						}
 					}
 				}
@@ -387,7 +387,7 @@ function diff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 						if ( (iStart != newStart) || (iEnd != newEnd) || (jStart != oldStart) || (jEnd != oldEnd) ) {
 
 
-							diff(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
+							textDiff(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
 						}
 					}
 				}
