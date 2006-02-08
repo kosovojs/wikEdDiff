@@ -93,6 +93,12 @@ var recursiveDiff = recursiveDiff || true;
 // show block moves
 var showBlockMoves = showBlockMoves || true;
 
+// html tag to be used for insertions (ins or span)
+var insTag = insTag || 'span';
+
+// html tag to be used for deletions (del or span)
+var delTag = delTag || 'span';
+
 
 // global variables
 var i;
@@ -448,8 +454,8 @@ function diffHtml(text, block) {
 
 // mark block as inserted text
 					if (block.newWords[blockNumber] < blockMinLength) {
-						identStart = '<ins class="diffInsert">';
-						identEnd = '</ins>';
+						identStart = '<' + insTag + ' class="diffInsert">';
+						identEnd = '</' + insTag + '>';
 					}
 
 // mark block by color
@@ -493,7 +499,7 @@ function diffHtml(text, block) {
 					str += text.newWords[n];
 				}
 				str = str.replace(/\n/g, '&para;<br>');
-				blockText += '<del class="diffDelete">' + escape(str) + '</del>';
+				blockText += '<' + delTag + ' class="diffDelete">' + escape(str) + '</' + delTag + '>';
 			}
 
 // add a placeholder / move direction indicator
@@ -566,12 +572,12 @@ function diffHtml(text, block) {
 		}
 		outText += preText;
 		if (delText != '') {
-			delText = '<del class="diffDelete">' + escape(delText) + '</del>';
+			delText = '<' + delTag + ' class="diffDelete">' + escape(delText) + '</' + delTag + '>';
 			delText = delText.replace(/\n/g, '&para;<br>');
 			outText += delText;
 		}
 		if (insText != '') {
-			insText = '<ins class="diffInsert">' + escape(insText) + '</ins>';
+			insText = '<' + insTag + ' class="diffInsert">' + escape(insText) + '</' + insTag + '>';
 			insText = insText.replace(/\n/g, '&para;<br>');
 			outText += insText;
 		}
