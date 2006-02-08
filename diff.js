@@ -131,11 +131,11 @@ function SetupDiff() {
 }
 
 
-// stringDiff: main program
+// StringDiff: main program
 // input: oldText, newText, strings containing the texts
 // returns: html diff
 
-function stringDiff(oldText, newText) {
+function StringDiff(oldText, newText) {
 
 	var text = {};
 	text.newWords = [];
@@ -147,26 +147,26 @@ function stringDiff(oldText, newText) {
 	var outText;
 
 // split new and old text into words
-	splitText(oldText, newText, text);
+	SplitText(oldText, newText, text);
 
 // calculate diff information
-	textDiff(text);
+	TextDiff(text);
 
 //detect block borders and moved blocks
-	detectBlocks(text, block);
+	DetectBlocks(text, block);
 
 // process diff data into formatted html text
-	outText = diffHtml(text, block);
+	outText = DiffToHtml(text, block);
 
 	return(outText);
 }
 
 
-// splitText: split new and old text into words
+// SplitText: split new and old text into words
 // input: oldText, newText, strings containing the texts
 // changes: text.newWords and text.oldWords, arrays containing the texts in arrays of words
 
-function splitText(oldText, newText, text) {
+function SplitText(oldText, newText, text) {
 
 // convert strange spaces
 	oldText = oldText.replace(/[\t\v\u00A0\u2028\u2029]+/g, '&loz;');
@@ -195,12 +195,12 @@ function splitText(oldText, newText, text) {
 }
 
 
-// textDiff: calculate diff information
+// TextDiff: calculate diff information
 // input: text.newWords and text.oldWords, arrays containing the texts in arrays of words
 // optionally for recursive calls: newStart, newEnd, oldStart, oldEnd, recursionLevel
 // changes: text.newToOld and text.oldToNew, containing the line numbers in the other version
 
-function textDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
+function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 	symbol = new Object();
 	symbol.newCtr = [];
@@ -341,7 +341,7 @@ function textDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 				if ( (iLength > 0) && (jLength > 0) ) {
 					if ( (iLength > 1) || (jLength > 1) ) {
 						if ( (iStart != newStart) || (iEnd != newEnd) || (jStart != oldStart) || (jEnd != oldEnd) ) {
-							textDiff(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
+							TextDiff(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
 						}
 					}
 				}
@@ -387,7 +387,7 @@ function textDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 						if ( (iStart != newStart) || (iEnd != newEnd) || (jStart != oldStart) || (jEnd != oldEnd) ) {
 
 
-							textDiff(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
+							TextDiff(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
 						}
 					}
 				}
@@ -402,13 +402,13 @@ function textDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 }
 
 
-// diffHtml: process diff data into formatted html text
+// DiffToHtml: process diff data into formatted html text
 // input: text.newWords and text.oldWords, arrays containing the texts in arrays of words
 //   text.newToOld and text.oldToNew, containing the line numbers in the other version
 //   block data structure
 // returns: outText, a html string
 
-function diffHtml(text, block) {
+function DiffToHtml(text, block) {
 
 	var outText = text.message;
 
@@ -499,7 +499,7 @@ function diffHtml(text, block) {
 					str += text.newWords[n];
 				}
 				str = str.replace(/\n/g, '&para;<br>');
-				blockText += '<' + delTag + ' class="diffDelete">' + escape(str) + '</' + delTag + '>';
+				blockText += '<' + delTag + ' class="diffDelete">' + Escape(str) + '</' + delTag + '>';
 			}
 
 // add a placeholder / move direction indicator
@@ -568,16 +568,16 @@ function diffHtml(text, block) {
 			outText += blockText;
 		}
 		if (identText != '') {
-			outText += identStart + escape(identText) + identEnd;
+			outText += identStart + Escape(identText) + identEnd;
 		}
 		outText += preText;
 		if (delText != '') {
-			delText = '<' + delTag + ' class="diffDelete">' + escape(delText) + '</' + delTag + '>';
+			delText = '<' + delTag + ' class="diffDelete">' + Escape(delText) + '</' + delTag + '>';
 			delText = delText.replace(/\n/g, '&para;<br>');
 			outText += delText;
 		}
 		if (insText != '') {
-			insText = '<' + insTag + ' class="diffInsert">' + escape(insText) + '</' + insTag + '>';
+			insText = '<' + insTag + ' class="diffInsert">' + Escape(insText) + '</' + insTag + '>';
 			insText = insText.replace(/\n/g, '&para;<br>');
 			outText += insText;
 		}
@@ -593,9 +593,9 @@ function diffHtml(text, block) {
 }
 
 
-// escape: replaces html-sensitive characters in output text with character entities
+// Escape: replaces html-sensitive characters in output text with character entities
 
-function escape(text) {
+function Escape(text) {
 
 	text = text.replace(/&/g, "&amp;");
 	text = text.replace(/</g, "&lt;");
@@ -606,10 +606,10 @@ function escape(text) {
 }
 
 
-// detectBlocks: detect block borders and moved blocks
+// DetectBlocks: detect block borders and moved blocks
 // input: text object, block object
 
-function detectBlocks(text, block) {
+function DetectBlocks(text, block) {
 
 	block.oldStart  = [];
 	block.oldToNew  = [];
