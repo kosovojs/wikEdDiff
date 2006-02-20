@@ -169,8 +169,8 @@ function StringDiff(oldText, newText) {
 function SplitText(oldText, newText, text) {
 
 // convert strange spaces
-	oldText = oldText.replace(/[\t\v\u00A0\u2028\u2029]+/g, '&loz;');
-	newText = newText.replace(/[\t\v\u00A0\u2028\u2029]+/g, '&loz;');
+	oldText = oldText.replace(/[\t\v\u00A0\u2028\u2029]+/g, ' ');
+	newText = newText.replace(/[\t\v\u00A0\u2028\u2029]+/g, ' ');
 
 // split old text into words
 	var result;
