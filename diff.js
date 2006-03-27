@@ -4,8 +4,14 @@
 /*
 
 JavaScript diff algorithm by [[User:Cacycle]] (http://en.wikipedia.org/wiki/User_talk:Cacycle).
-Outputs html/css-formatted new text with changes like deletions, inserts, and block moves highlighted.
-The program works only for the mozilla browsers Mozilla, Mozilla Firefox, and Mozilla SeaMonkey.
+Outputs html/css-formatted new text with highlighted deletions, inserts, and block moves.
+
+The program uses cross-browser code and should work with all modern browsers. It has been tested with:
+* Mozilla Firefox 1.5.0.1
+* Mozilla SeaMonkey 1.0
+* Opera 8.53
+* Internet Explorer 6.0.2900.2180
+
 The code is currently under active development and might change rapidly.
 
 An implementation of:
@@ -15,13 +21,12 @@ http://doi.acm.org/10.1145/359460.359467
 
 * Word types have been optimized for Wikipedia source texts
 * Additional post-pass 5 code for resolving islands caused by adding
-  two common words at the end of sequences of common words
+	two common words at the end of sequences of common words
 * Additional detection of block borders and color coding of moved blocks and their original position
 
 This code is used by [[User:Cacycle/editor.js]] ([[User:Cacycle/editor]]).
 
 Usage: var htmlText = stringDiff(oldText, newText);
-To install the style sheets you have to run: SetupDiff(); (not needed for editor)
 
 This code has been released into the public domain.
 
@@ -59,11 +64,12 @@ block: an object that holds block move information
 
 */
 
-// css for diff view elements
+
+// css for change indicators
 var styleDelete = styleDelete || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #990033;';
 var styleInsert = styleInsert || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #009933;';
-var styleMoved  = styleMoved  || 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px';
-var styleColor  = styleColor  || [
+var styleMoved  = styleMoved  || 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px;';
+var styleBlock  = styleBlock  || [
 	'background-color: #ffff44;',
 	'background-color: #b0ff90;',
 	'background-color: #ffcc99;',
@@ -75,29 +81,30 @@ var styleColor  = styleColor  || [
 	'background-color: #d0d0d0;'
 ];
 
-// html for block move indicators, {block} is replaced by the block number
-var htmlMovedRight = htmlMovedRight || '<input type="button" value="&gt;" class="diffMoved{block}">';
-var htmlMovedLeft  = htmlMovedLeft  || '<input type="button" value="&lt;" class="diffMoved{block}">';
-var htmlBlockStart = htmlBlockStart || '<span class="diffBlock{block}">';
-var htmlBlockEnd   = htmlBlockEnd   || '</span>';
+// html for change indicators, {number} is replaced by the block number, {block} is replaced by the block style
+var htmlMovedRight  = htmlMovedRight  || '<input type="button" value="&gt;" style="' + styleMoved + ' {block}">';
+var htmlMovedLeft   = htmlMovedLeft   || '<input type="button" value="&lt;" style="' + styleMoved + ' {block}">';
+
+var htmlBlockStart  = htmlBlockStart  || '<span style="{block}">';
+var htmlBlockEnd    = htmlBlockEnd    || '</span>';
+
+var htmlDeleteStart = htmlDeleteStart || '<span style="' + styleDelete + '">';
+var htmlDeleteEnd   = htmlDeleteEnd   || '</span>';
+
+var htmlInsertStart = htmlInsertStart || '<span style="' + styleInsert + '">';
+var htmlInsertEnd   = htmlInsertEnd   || '</span>';
 
 // minimal number of real words for a moved block (0 for always displaying block move indicators)
 var blockMinLength = blockMinLength || 3;
 
-// exclude identical sequence starts and endings from highlighting of changed text
+// exclude identical sequence starts and endings from change marking
 var wordDiff = wordDiff || true;
 
 // enable recursive diff to resolve problematic sequences
 var recursiveDiff = recursiveDiff || true;
 
-// show block moves
+// enable block move display
 var showBlockMoves = showBlockMoves || true;
-
-// html tag to be used for insertions (ins or span)
-var insTag = insTag || 'span';
-
-// html tag to be used for deletions (del or span)
-var delTag = delTag || 'span';
 
 
 // global variables
@@ -105,30 +112,6 @@ var i;
 var j;
 var m;
 var n;
-var diffStyleMax;
-
-
-// SetupDiff: install style sheets
-function SetupDiff() {
-
-	var insert = document.getElementsByTagName('head')[0];
-	if (insert != null) {
-		var html = '';
-		html += '<style type="text/css">\n';
-		html += '.diffDelete { ' + styleDelete + ' }\n';
-		html += '.diffInsert { ' + styleInsert + ' }\n';
-		i = 0;
-		while (styleColor[i] != null) {
-			html += '.diffBlock' + (i + 1) + ' { ' + styleColor[i] + ' }\n';
-			html += '.diffMoved' + (i + 1) + ' { ' + styleColor[i] + ' ' + styleMoved + ' }\n';
-			i ++;
-		}
-		diffStyleMax = i;
-		html += '</style>\n';
-		insert.innerHTML += html;
-	}
-	return;
-}
 
 
 // StringDiff: main program
@@ -144,7 +127,33 @@ function StringDiff(oldText, newText) {
 	text.oldToNew = [];
 	text.message = '';
 	var block = {};
-	var outText;
+	var outText = '';
+
+// trap trivial changes: no change
+	if (oldText == newText) {
+		outText = newText;
+		outText = Escape(outText);
+		outText = HtmlFormat(outText);
+		return(outText);
+	}
+
+// trap trivial changes: old text deleted
+	if ( (oldText == null) || (oldText.length == 0) ) {
+		outText = newText;
+		outText = Escape(outText);
+		outText = HtmlFormat(outText);
+		outText = htmlInsertStart + outText + htmlInsertEnd;
+		return(outText);
+	}
+
+// trap trivial changes: new text deleted
+	if ( (newText == null) || (newText.length == 0) ) {
+		outText = oldText;
+		outText = Escape(outText);
+		outText = HtmlFormat(outText);
+		outText = htmlDeleteStart + outText + htmlDeleteEnd;
+		return(outText);
+	}
 
 // split new and old text into words
 	SplitText(oldText, newText, text);
@@ -173,11 +182,12 @@ function SplitText(oldText, newText, text) {
 	newText = newText.replace(/[\t\v\u00A0\u2028\u2029]+/g, ' ');
 
 // split old text into words
+
+//              /     |    |    |    |    |   |  |     |   |  |  |    |    |    | /
+	var pattern = /[\w]+|\[\[|\]\]|\{\{|\}\}|\n+| +|&\w+;|'''|''|=+|\{\||\|\}|\|\-|./g;
 	var result;
 	do {
-
-//           /     |    |    |    |    |   |  |     |   |  |  |    |    |    | /
-		result = /[\w]+|\[\[|\]\]|\{\{|\}\}|\n+| +|&\w+;|'''|''|=+|\{\||\|\}|\|\-|./g.exec(oldText);
+		result = pattern.exec(oldText);
 		if (result != null) {
 			text.oldWords.push(result[0]);
 		}
@@ -185,7 +195,7 @@ function SplitText(oldText, newText, text) {
 
 // split new text into words
 	do {
-		result = /[\w]+|\[\[|\]\]|\{\{|\}\}|\n+| +|&\w+;|'''|''|=+|\{\||\|\}|\|\-|./g.exec(newText);
+		result = pattern.exec(newText);
 		if (result != null) {
 			text.newWords.push(result[0]);
 		}
@@ -214,6 +224,11 @@ function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 	oldStart = oldStart || 0;
 	oldEnd = oldEnd || text.oldWords.length;
 	recursionLevel = recursionLevel || 0;
+
+// limit recursion depth
+	if (recursionLevel > 10) {
+		return;
+	}
 
 // pass 1: parse new text into symbol table s
 
@@ -269,7 +284,7 @@ function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 		}
 	}
 
-// pass 4: connect following identical words downwards
+// pass 4: connect adjacent identical words downwards
 
 	for (i = newStart; i < newEnd - 1; i ++) {
 
@@ -289,7 +304,7 @@ function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 		}
 	}
 
-// pass 5: connect following identical words upwards
+// pass 5: connect adjacent identical words upwards
 
 	for (i = newEnd - 1; i > newStart; i --) {
 
@@ -311,7 +326,7 @@ function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 // recursively diff still unresolved regions downwards
 
-	if (recursiveDiff && true) {
+	if (recursiveDiff) {
 		i = newStart;
 		j = oldStart;
 		while (i < newEnd) {
@@ -355,7 +370,7 @@ function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 // recursively diff still unresolved regions upwards
 
-	if (recursiveDiff && true) {
+	if (recursiveDiff) {
 		i = newEnd - 1;
 		j = oldEnd - 1;
 		while (i >= newStart) {
@@ -385,8 +400,6 @@ function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 				if ( (iLength > 0) && (jLength > 0) ) {
 					if ( (iLength > 1) || (jLength > 1) ) {
 						if ( (iStart != newStart) || (iEnd != newEnd) || (jStart != oldStart) || (jEnd != oldEnd) ) {
-
-
 							TextDiff(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
 						}
 					}
@@ -433,161 +446,160 @@ function DiffToHtml(text, block) {
 // block moved right
 				var moved = block.newRight[blockNumber];
 				if (moved > 0) {
-					var index = block.newRightIndex[blockNumber];
-					movedIndex.push(index);
-					movedBlock.push(moved);
-					movedLeft.push(false);
-				}
+				var index = block.newRightIndex[blockNumber];
+				movedIndex.push(index);
+				movedBlock.push(moved);
+				movedLeft.push(false);
+			}
 
 // block moved left
-				moved = block.newLeft[blockNumber];
-				if (moved > 0) {
-					var index = block.newLeftIndex[blockNumber];
-					movedIndex.push(index);
-					movedBlock.push(moved);
-					movedLeft.push(true);
-				}
+			moved = block.newLeft[blockNumber];
+			if (moved > 0) {
+				var index = block.newLeftIndex[blockNumber];
+				movedIndex.push(index);
+				movedBlock.push(moved);
+				movedLeft.push(true);
+			}
 
 // check if a block starts here
-				moved = block.newBlock[blockNumber];
-				if (moved > 0) {
+			moved = block.newBlock[blockNumber];
+			if (moved > 0) {
 
 // mark block as inserted text
-					if (block.newWords[blockNumber] < blockMinLength) {
-						identStart = '<' + insTag + ' class="diffInsert">';
-						identEnd = '</' + insTag + '>';
-					}
+				if (block.newWords[blockNumber] < blockMinLength) {
+					identStart = htmlInsertStart;
+					identEnd = htmlInsertEnd;
+				}
 
 // mark block by color
-					else {
-						if (moved >= diffStyleMax) {
-							moved = diffStyleMax;
-						}
-						identStart = htmlBlockStart.replace(/\{block\}/, moved);
-						identEnd = htmlBlockEnd.replace(/\{block\}/, moved);
-					}
-				}
-
-				if (i >= text.newWords.length) {
-					i ++;
-				}
 				else {
-					j = text.newToOld[i];
-					blockNumber ++;
+					if (moved > styleBlock.length) {
+						moved = styleBlock.length;
+					}
+					identStart = HtmlCustomize(htmlBlockStart, moved - 1);
+					identEnd = htmlBlockEnd;
 				}
 			}
+
+			if (i >= text.newWords.length) {
+				i ++;
+			}
+			else {
+				j = text.newToOld[i];
+				blockNumber ++;
+			}
 		}
+	}
 
 // get the correct order if moved to the left as well as to the right from here
-		if (movedIndex.length == 2) {
-			if (movedIndex[0] > movedIndex[1]) {
-				movedIndex.reverse();
-				movedBlock.reverse();
-				movedLeft.reverse();
-			}
+	if (movedIndex.length == 2) {
+		if (movedIndex[0] > movedIndex[1]) {
+			movedIndex.reverse();
+			movedBlock.reverse();
+			movedLeft.reverse();
 		}
+	}
 
 // handle left and right block moves from this position
-		for (m = 0; m < movedIndex.length; m ++) {
+	for (m = 0; m < movedIndex.length; m ++) {
 
 // insert the block as deleted text
-			if (block.newWords[ movedIndex[m] ] < blockMinLength) {
-				var movedStart = block.newStart[ movedIndex[m] ];
-				var movedLength = block.newLength[ movedIndex[m] ];
-				var str = '';
-				for (n = movedStart; n < movedStart + movedLength; n ++) {
-					str += text.newWords[n];
-				}
-				str = str.replace(/\n/g, '&para;<br>');
-				blockText += '<' + delTag + ' class="diffDelete">' + Escape(str) + '</' + delTag + '>';
+		if (block.newWords[ movedIndex[m] ] < blockMinLength) {
+			var movedStart = block.newStart[ movedIndex[m] ];
+			var movedLength = block.newLength[ movedIndex[m] ];
+			var str = '';
+			for (n = movedStart; n < movedStart + movedLength; n ++) {
+				str += text.newWords[n];
 			}
+			str = str.replace(/\n/g, '&para;<br>');
+			blockText += htmlDeleteStart + Escape(str) + htmlDeleteEnd;
+		}
 
 // add a placeholder / move direction indicator
+		else {
+			if (movedBlock[m] > styleBlock.length) {
+				movedBlock[m] = styleBlock.length;
+			}
+			if (movedLeft[m]) {
+				blockText += HtmlCustomize(htmlMovedLeft, movedBlock[m] - 1);
+			}
 			else {
-				if (movedBlock[m] >= diffStyleMax) {
-					movedBlock[m] = diffStyleMax;
-				}
-				if (movedLeft[m]) {
-					blockText += htmlMovedLeft.replace(/\{block\}/, movedBlock[m]);
-				}
-				else {
-					blockText += htmlMovedRight.replace(/\{block\}/, movedBlock[m]);
-				}
+				blockText += HtmlCustomize(htmlMovedRight, movedBlock[m] - 1);
 			}
 		}
+	}
 
 // collect consecutive identical text
-		while ( (i < text.newWords.length) && (j < text.oldWords.length) ) {
-			if ( (text.newToOld[i] == null) || (text.oldToNew[j] == null) ) {
-				break;
-			}
-			if (text.newToOld[i] != j) {
-				break;
-			}
-			identText += text.newWords[i];
-			i ++;
-			j ++;
+	while ( (i < text.newWords.length) && (j < text.oldWords.length) ) {
+		if ( (text.newToOld[i] == null) || (text.oldToNew[j] == null) ) {
+			break;
 		}
+		if (text.newToOld[i] != j) {
+			break;
+		}
+		identText += text.newWords[i];
+		i ++;
+		j ++;
+	}
 
 // collect consecutive deletions
-		while ( (text.oldToNew[j] == null) && (j < text.oldWords.length) ) {
-			delText += text.oldWords[j];
-			j ++;
-		}
+	while ( (text.oldToNew[j] == null) && (j < text.oldWords.length) ) {
+		delText += text.oldWords[j];
+		j ++;
+	}
 
 // collect consecutive inserts
-		while ( (text.newToOld[i] == null) && (i < text.newWords.length) ) {
-			insText += text.newWords[i];
-			i ++;
-		}
+	while ( (text.newToOld[i] == null) && (i < text.newWords.length) ) {
+		insText += text.newWords[i];
+		i ++;
+	}
 
 // remove leading and trailing similarities betweein delText and ins from highlighting
-		var preText = '';
-		var postText = '';
-		if (wordDiff) {
-			if ( (delText != '') && (insText != '') ) {
+	var preText = '';
+	var postText = '';
+	if (wordDiff) {
+		if ( (delText != '') && (insText != '') ) {
 
 // remove leading similarities
-				while ( delText.charAt(0) == insText.charAt(0) ) {
-					preText = preText + delText.charAt(0);
-					delText = delText.substr(1);
-					insText = insText.substr(1);
-				}
+			while ( delText.charAt(0) == insText.charAt(0) ) {
+				preText = preText + delText.charAt(0);
+				delText = delText.substr(1);
+				insText = insText.substr(1);
+			}
 
 // remove trailing similarities
-				while ( delText.charAt(delText.length - 1) == insText.charAt(insText.length - 1) ) {
-					postText = delText.charAt(delText.length - 1) + postText;
-					delText = delText.substr(0, delText.length - 1);
-					insText = insText.substr(0, insText.length - 1);
-				}
+			while ( delText.charAt(delText.length - 1) == insText.charAt(insText.length - 1) ) {
+				postText = delText.charAt(delText.length - 1) + postText;
+				delText = delText.substr(0, delText.length - 1);
+				insText = insText.substr(0, insText.length - 1);
 			}
 		}
+	}
 
 // output the identical text, deletions and inserts
-		if (blockText != '') {
-			outText += blockText;
-		}
-		if (identText != '') {
-			outText += identStart + Escape(identText) + identEnd;
-		}
-		outText += preText;
-		if (delText != '') {
-			delText = '<' + delTag + ' class="diffDelete">' + Escape(delText) + '</' + delTag + '>';
-			delText = delText.replace(/\n/g, '&para;<br>');
-			outText += delText;
-		}
-		if (insText != '') {
-			insText = '<' + insTag + ' class="diffInsert">' + Escape(insText) + '</' + insTag + '>';
-			insText = insText.replace(/\n/g, '&para;<br>');
-			outText += insText;
-		}
-		outText += postText;
+	if (blockText != '') {
+		outText += blockText;
+	}
+	if (identText != '') {
+		outText += identStart + Escape(identText) + identEnd;
+	}
+	outText += preText;
+	if (delText != '') {
+		delText = htmlDeleteStart + Escape(delText) + htmlDeleteEnd;
+		delText = delText.replace(/\n/g, '&para;<br>');
+		outText += delText;
+	}
+	if (insText != '') {
+		insText = htmlInsertStart + Escape(insText) + htmlInsertEnd;
+		insText = insText.replace(/\n/g, '&para;<br>');
+		outText += insText;
+	}
+	outText += postText;
 
 	} while (i <= text.newWords.length);
 
 	outText += '\n';
-	outText = outText.replace(/  /g, ' &nbsp;');
-	outText = outText.replace(/\n/g, '<br>');
+	outText = HtmlFormat(outText);
 
 	return(outText);
 }
@@ -601,6 +613,30 @@ function Escape(text) {
 	text = text.replace(/</g, "&lt;");
 	text = text.replace(/>/g, "&gt;");
 	text = text.replace(/"/g, "&quot;"); //"
+
+	return(text);
+}
+
+
+// HtmlCustomize: customize indicator html: replace {number} with the block number, {block} with the block style
+
+function HtmlCustomize(text, block) {
+
+	text = text.replace(/\{number\}/, block);
+	text = text.replace(/\{block\}/, styleBlock[block]);
+
+	return(text);
+}
+
+
+
+
+// HtmlFormat: replaces newlines and multiple spaces in text with html code
+
+function HtmlFormat(text) {
+
+	text = text.replace(/  /g, ' &nbsp;');
+	text = text.replace(/\n/g, '<br>');
 
 	return(text);
 }
