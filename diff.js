@@ -3,6 +3,11 @@
 
 /*
 
+Name:    diff.js
+Version: 0.9.0 (May 13, 2006)
+Info:    http://en.wikipedia.org/wiki/User:Cacycle/diff
+Code:    http://en.wikipedia.org/wiki/User:Cacycle/diff.js
+
 JavaScript diff algorithm by [[User:Cacycle]] (http://en.wikipedia.org/wiki/User_talk:Cacycle).
 Outputs html/css-formatted new text with highlighted deletions, inserts, and block moves.
 
@@ -561,14 +566,14 @@ function DiffToHtml(text, block) {
 		if ( (delText != '') && (insText != '') ) {
 
 // remove leading similarities
-			while ( delText.charAt(0) == insText.charAt(0) ) {
+			while ( delText.charAt(0) == insText.charAt(0) && (delText != '') && (insText != '') ) {
 				preText = preText + delText.charAt(0);
 				delText = delText.substr(1);
 				insText = insText.substr(1);
 			}
 
 // remove trailing similarities
-			while ( delText.charAt(delText.length - 1) == insText.charAt(insText.length - 1) ) {
+			while ( delText.charAt(delText.length - 1) == insText.charAt(insText.length - 1) && (delText != '') && (insText != '') ) {
 				postText = delText.charAt(delText.length - 1) + postText;
 				delText = delText.substr(0, delText.length - 1);
 				insText = insText.substr(0, insText.length - 1);
