@@ -17,19 +17,19 @@ The program uses cross-browser code and should work with all modern browsers. It
 * Opera 8.53
 * Internet Explorer 6.0.2900.2180
 
-The code is currently under active development and might change rapidly.
+An implementation of the word-based algorithm from:
 
-An implementation of:
-Paul Heckel: A technique for isolating differences between files
 Communications of the ACM 21(4):264 (1978)
 http://doi.acm.org/10.1145/359460.359467
+
+With the following additional feature:
 
 * Word types have been optimized for Wikipedia source texts
 * Additional post-pass 5 code for resolving islands caused by adding
 	two common words at the end of sequences of common words
 * Additional detection of block borders and color coding of moved blocks and their original position
 
-This code is used by [[User:Cacycle/editor.js]] ([[User:Cacycle/editor]]).
+This code is used by the MediaWiki in-browser text editors [[en.User:Cacycle/editor]] and [[User:Cacycle/wikEd]].
 
 Usage: var htmlText = stringDiff(oldText, newText);
 
