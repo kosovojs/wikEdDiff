@@ -29,7 +29,7 @@ With the following additional feature:
 	two common words at the end of sequences of common words
 * Additional detection of block borders and color coding of moved blocks and their original position
 
-This code is used by the MediaWiki in-browser text editors [[en.User:Cacycle/editor]] and [[User:Cacycle/wikEd]].
+This code is used by the MediaWiki in-browser text editors [[en:User:Cacycle/editor]] and [[en:User:Cacycle/wikEd]].
 
 Usage: var htmlText = stringDiff(oldText, newText);
 
