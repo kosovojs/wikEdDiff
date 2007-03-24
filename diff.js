@@ -4,7 +4,7 @@
 /*
 
 Name:    diff.js
-Version: 0.9.0 (May 13, 2006)
+Version: 0.9.1 (March 23, 2007)
 Info:    http://en.wikipedia.org/wiki/User:Cacycle/diff
 Code:    http://en.wikipedia.org/wiki/User:Cacycle/diff.js
 
@@ -31,7 +31,7 @@ With the following additional feature:
 
 This code is used by the MediaWiki in-browser text editors [[en:User:Cacycle/editor]] and [[en:User:Cacycle/wikEd]].
 
-Usage: var htmlText = stringDiff(oldText, newText);
+Usage: var htmlText = CDiffString(oldText, newText);
 
 This code has been released into the public domain.
 
@@ -71,10 +71,10 @@ block: an object that holds block move information
 
 
 // css for change indicators
-var styleDelete = styleDelete || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #990033;';
-var styleInsert = styleInsert || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #009933;';
-var styleMoved  = styleMoved  || 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px;';
-var styleBlock  = styleBlock  || [
+var cDiffStyleDelete = cDiffStyleDelete || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #990033;';
+var cDiffStyleInsert = cDiffStyleInsert || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #009933;';
+var cDiffStyleMoved  = cDiffStyleMoved  || 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px;';
+var cDiffStyleBlock  = cDiffStyleBlock  || [
 	'background-color: #ffff44;',
 	'background-color: #b0ff90;',
 	'background-color: #ffcc99;',
@@ -87,43 +87,39 @@ var styleBlock  = styleBlock  || [
 ];
 
 // html for change indicators, {number} is replaced by the block number, {block} is replaced by the block style
-var htmlMovedRight  = htmlMovedRight  || '<input type="button" value="&gt;" style="' + styleMoved + ' {block}">';
-var htmlMovedLeft   = htmlMovedLeft   || '<input type="button" value="&lt;" style="' + styleMoved + ' {block}">';
+var cDiffHtmlMovedRight  = cDiffHtmlMovedRight  || '<input type="button" value="&gt;" style="' + cDiffStyleMoved + ' {block}">';
+var cDiffHtmlMovedLeft   = cDiffHtmlMovedLeft   || '<input type="button" value="&lt;" style="' + cDiffStyleMoved + ' {block}">';
 
-var htmlBlockStart  = htmlBlockStart  || '<span style="{block}">';
-var htmlBlockEnd    = htmlBlockEnd    || '</span>';
+var cDiffHtmlBlockStart  = cDiffHtmlBlockStart  || '<span style="{block}">';
+var cDiffHtmlBlockEnd    = cDiffHtmlBlockEnd    || '</span>';
 
-var htmlDeleteStart = htmlDeleteStart || '<span style="' + styleDelete + '">';
-var htmlDeleteEnd   = htmlDeleteEnd   || '</span>';
+var cDiffHtmlDeleteStart = cDiffHtmlDeleteStart || '<span style="' + cDiffStyleDelete + '">';
+var cDiffHtmlDeleteEnd   = cDiffHtmlDeleteEnd   || '</span>';
 
-var htmlInsertStart = htmlInsertStart || '<span style="' + styleInsert + '">';
-var htmlInsertEnd   = htmlInsertEnd   || '</span>';
+var cDiffHtmlInsertStart = cDiffHtmlInsertStart || '<span style="' + cDiffStyleInsert + '">';
+var cDiffHtmlInsertEnd   = cDiffHtmlInsertEnd   || '</span>';
 
 // minimal number of real words for a moved block (0 for always displaying block move indicators)
-var blockMinLength = blockMinLength || 3;
+var cDiffBlockMinLength = cDiffBlockMinLength || 3;
 
 // exclude identical sequence starts and endings from change marking
-var wordDiff = wordDiff || true;
+var cDiffWordDiff = cDiffWordDiff || true;
 
 // enable recursive diff to resolve problematic sequences
-var recursiveDiff = recursiveDiff || true;
+var cDiffRecursiveDiff = cDiffRecursiveDiff || true;
 
 // enable block move display
-var showBlockMoves = showBlockMoves || true;
+var cDiffShowBlockMoves = cDiffShowBlockMoves || true;
+
+// compatibility fix for old name of main function
+var StringDiff = CDiffString;
 
 
-// global variables
-var i;
-var j;
-var m;
-var n;
-
-
-// StringDiff: main program
+// CDiffString: main program
 // input: oldText, newText, strings containing the texts
 // returns: html diff
 
-function StringDiff(oldText, newText) {
+function CDiffString(oldText, newText) {
 
 	var text = {};
 	text.newWords = [];
@@ -137,50 +133,50 @@ function StringDiff(oldText, newText) {
 // trap trivial changes: no change
 	if (oldText == newText) {
 		outText = newText;
-		outText = Escape(outText);
-		outText = HtmlFormat(outText);
+		outText = CDiffEscape(outText);
+		outText = CDiffHtmlFormat(outText);
 		return(outText);
 	}
 
 // trap trivial changes: old text deleted
 	if ( (oldText == null) || (oldText.length == 0) ) {
 		outText = newText;
-		outText = Escape(outText);
-		outText = HtmlFormat(outText);
-		outText = htmlInsertStart + outText + htmlInsertEnd;
+		outText = CDiffEscape(outText);
+		outText = CDiffHtmlFormat(outText);
+		outText = cDiffHtmlInsertStart + outText + cDiffHtmlInsertEnd;
 		return(outText);
 	}
 
 // trap trivial changes: new text deleted
 	if ( (newText == null) || (newText.length == 0) ) {
 		outText = oldText;
-		outText = Escape(outText);
-		outText = HtmlFormat(outText);
-		outText = htmlDeleteStart + outText + htmlDeleteEnd;
+		outText = CDiffEscape(outText);
+		outText = CDiffHtmlFormat(outText);
+		outText = cDiffHtmlDeleteStart + outText + cDiffHtmlDeleteEnd;
 		return(outText);
 	}
 
 // split new and old text into words
-	SplitText(oldText, newText, text);
+	CDiffSplitText(oldText, newText, text);
 
 // calculate diff information
-	TextDiff(text);
+	CDiffText(text);
 
 //detect block borders and moved blocks
-	DetectBlocks(text, block);
+	CDiffDetectBlocks(text, block);
 
 // process diff data into formatted html text
-	outText = DiffToHtml(text, block);
+	outText = CDiffToHtml(text, block);
 
 	return(outText);
 }
 
 
-// SplitText: split new and old text into words
+// CDiffSplitText: split new and old text into words
 // input: oldText, newText, strings containing the texts
 // changes: text.newWords and text.oldWords, arrays containing the texts in arrays of words
 
-function SplitText(oldText, newText, text) {
+function CDiffSplitText(oldText, newText, text) {
 
 // convert strange spaces
 	oldText = oldText.replace(/[\t\v\u00A0\u2028\u2029]+/g, ' ');
@@ -210,12 +206,12 @@ function SplitText(oldText, newText, text) {
 }
 
 
-// TextDiff: calculate diff information
+// CDiffText: calculate diff information
 // input: text.newWords and text.oldWords, arrays containing the texts in arrays of words
 // optionally for recursive calls: newStart, newEnd, oldStart, oldEnd, recursionLevel
 // changes: text.newToOld and text.oldToNew, containing the line numbers in the other version
 
-function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
+function CDiffText(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 	symbol = new Object();
 	symbol.newCtr = [];
@@ -238,7 +234,7 @@ function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 // pass 1: parse new text into symbol table s
 
 	var word;
-	for (i = newStart; i < newEnd; i ++) {
+	for (var i = newStart; i < newEnd; i ++) {
 		word = text.newWords[i];
 
 // add new entry to symbol table
@@ -255,7 +251,7 @@ function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 // pass 2: parse old text into symbol table
 
-	for (j = oldStart; j < oldEnd; j ++) {
+	for (var j = oldStart; j < oldEnd; j ++) {
 		word = text.oldWords[j];
 
 // add new entry to symbol table
@@ -272,7 +268,7 @@ function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 // pass 3: connect unique words
 
-	for (i in symbol) {
+	for (var i in symbol) {
 
 // find words in the symbol table that occur only once in both versions
 		if ( (symbol[i].newCtr == 1) && (symbol[i].oldCtr == 1) ) {
@@ -291,7 +287,7 @@ function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 // pass 4: connect adjacent identical words downwards
 
-	for (i = newStart; i < newEnd - 1; i ++) {
+	for (var i = newStart; i < newEnd - 1; i ++) {
 
 // find already connected pairs
 		if (text.newToOld[i] != null) {
@@ -311,7 +307,7 @@ function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 // pass 5: connect adjacent identical words upwards
 
-	for (i = newEnd - 1; i > newStart; i --) {
+	for (var i = newEnd - 1; i > newStart; i --) {
 
 // find already connected pairs
 		if (text.newToOld[i] != null) {
@@ -331,7 +327,7 @@ function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 // recursively diff still unresolved regions downwards
 
-	if (recursiveDiff) {
+	if (cDiffRecursiveDiff) {
 		i = newStart;
 		j = oldStart;
 		while (i < newEnd) {
@@ -361,7 +357,7 @@ function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 				if ( (iLength > 0) && (jLength > 0) ) {
 					if ( (iLength > 1) || (jLength > 1) ) {
 						if ( (iStart != newStart) || (iEnd != newEnd) || (jStart != oldStart) || (jEnd != oldEnd) ) {
-							TextDiff(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
+							CDiffText(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
 						}
 					}
 				}
@@ -375,7 +371,7 @@ function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 // recursively diff still unresolved regions upwards
 
-	if (recursiveDiff) {
+	if (cDiffRecursiveDiff) {
 		i = newEnd - 1;
 		j = oldEnd - 1;
 		while (i >= newStart) {
@@ -405,7 +401,7 @@ function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 				if ( (iLength > 0) && (jLength > 0) ) {
 					if ( (iLength > 1) || (jLength > 1) ) {
 						if ( (iStart != newStart) || (iEnd != newEnd) || (jStart != oldStart) || (jEnd != oldEnd) ) {
-							TextDiff(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
+							CDiffText(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
 						}
 					}
 				}
@@ -420,13 +416,13 @@ function TextDiff(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 }
 
 
-// DiffToHtml: process diff data into formatted html text
+// CDiffToHtml: process diff data into formatted html text
 // input: text.newWords and text.oldWords, arrays containing the texts in arrays of words
 //   text.newToOld and text.oldToNew, containing the line numbers in the other version
 //   block data structure
 // returns: outText, a html string
 
-function DiffToHtml(text, block) {
+function CDiffToHtml(text, block) {
 
 	var outText = text.message;
 
@@ -471,18 +467,18 @@ function DiffToHtml(text, block) {
 			if (moved > 0) {
 
 // mark block as inserted text
-				if (block.newWords[blockNumber] < blockMinLength) {
-					identStart = htmlInsertStart;
-					identEnd = htmlInsertEnd;
+				if (block.newWords[blockNumber] < cDiffBlockMinLength) {
+					identStart = cDiffHtmlInsertStart;
+					identEnd = cDiffHtmlInsertEnd;
 				}
 
 // mark block by color
 				else {
-					if (moved > styleBlock.length) {
-						moved = styleBlock.length;
+					if (moved > cDiffStyleBlock.length) {
+						moved = cDiffStyleBlock.length;
 					}
-					identStart = HtmlCustomize(htmlBlockStart, moved - 1);
-					identEnd = htmlBlockEnd;
+					identStart = CDiffHtmlCustomize(cDiffHtmlBlockStart, moved - 1);
+					identEnd = cDiffHtmlBlockEnd;
 				}
 			}
 
@@ -506,30 +502,30 @@ function DiffToHtml(text, block) {
 	}
 
 // handle left and right block moves from this position
-	for (m = 0; m < movedIndex.length; m ++) {
+	for (var m = 0; m < movedIndex.length; m ++) {
 
 // insert the block as deleted text
-		if (block.newWords[ movedIndex[m] ] < blockMinLength) {
+		if (block.newWords[ movedIndex[m] ] < cDiffBlockMinLength) {
 			var movedStart = block.newStart[ movedIndex[m] ];
 			var movedLength = block.newLength[ movedIndex[m] ];
 			var str = '';
-			for (n = movedStart; n < movedStart + movedLength; n ++) {
+			for (var n = movedStart; n < movedStart + movedLength; n ++) {
 				str += text.newWords[n];
 			}
 			str = str.replace(/\n/g, '&para;<br>');
-			blockText += htmlDeleteStart + Escape(str) + htmlDeleteEnd;
+			blockText += cDiffHtmlDeleteStart + CDiffEscape(str) + cDiffHtmlDeleteEnd;
 		}
 
 // add a placeholder / move direction indicator
 		else {
-			if (movedBlock[m] > styleBlock.length) {
-				movedBlock[m] = styleBlock.length;
+			if (movedBlock[m] > cDiffStyleBlock.length) {
+				movedBlock[m] = cDiffStyleBlock.length;
 			}
 			if (movedLeft[m]) {
-				blockText += HtmlCustomize(htmlMovedLeft, movedBlock[m] - 1);
+				blockText += CDiffHtmlCustomize(cDiffHtmlMovedLeft, movedBlock[m] - 1);
 			}
 			else {
-				blockText += HtmlCustomize(htmlMovedRight, movedBlock[m] - 1);
+				blockText += CDiffHtmlCustomize(cDiffHtmlMovedRight, movedBlock[m] - 1);
 			}
 		}
 	}
@@ -562,7 +558,7 @@ function DiffToHtml(text, block) {
 // remove leading and trailing similarities betweein delText and ins from highlighting
 	var preText = '';
 	var postText = '';
-	if (wordDiff) {
+	if (cDiffWordDiff) {
 		if ( (delText != '') && (insText != '') ) {
 
 // remove leading similarities
@@ -586,16 +582,16 @@ function DiffToHtml(text, block) {
 		outText += blockText;
 	}
 	if (identText != '') {
-		outText += identStart + Escape(identText) + identEnd;
+		outText += identStart + CDiffEscape(identText) + identEnd;
 	}
 	outText += preText;
 	if (delText != '') {
-		delText = htmlDeleteStart + Escape(delText) + htmlDeleteEnd;
+		delText = cDiffHtmlDeleteStart + CDiffEscape(delText) + cDiffHtmlDeleteEnd;
 		delText = delText.replace(/\n/g, '&para;<br>');
 		outText += delText;
 	}
 	if (insText != '') {
-		insText = htmlInsertStart + Escape(insText) + htmlInsertEnd;
+		insText = cDiffHtmlInsertStart + CDiffEscape(insText) + cDiffHtmlInsertEnd;
 		insText = insText.replace(/\n/g, '&para;<br>');
 		outText += insText;
 	}
@@ -604,15 +600,15 @@ function DiffToHtml(text, block) {
 	} while (i <= text.newWords.length);
 
 	outText += '\n';
-	outText = HtmlFormat(outText);
+	outText = CDiffHtmlFormat(outText);
 
 	return(outText);
 }
 
 
-// Escape: replaces html-sensitive characters in output text with character entities
+// CDiffEscape: replaces html-sensitive characters in output text with character entities
 
-function Escape(text) {
+function CDiffEscape(text) {
 
 	text = text.replace(/&/g, "&amp;");
 	text = text.replace(/</g, "&lt;");
@@ -625,10 +621,10 @@ function Escape(text) {
 
 // HtmlCustomize: customize indicator html: replace {number} with the block number, {block} with the block style
 
-function HtmlCustomize(text, block) {
+function CDiffHtmlCustomize(text, block) {
 
 	text = text.replace(/\{number\}/, block);
-	text = text.replace(/\{block\}/, styleBlock[block]);
+	text = text.replace(/\{block\}/, cDiffStyleBlock[block]);
 
 	return(text);
 }
@@ -638,7 +634,7 @@ function HtmlCustomize(text, block) {
 
 // HtmlFormat: replaces newlines and multiple spaces in text with html code
 
-function HtmlFormat(text) {
+function CDiffHtmlFormat(text) {
 
 	text = text.replace(/  /g, ' &nbsp;');
 	text = text.replace(/\n/g, '<br>');
@@ -647,10 +643,10 @@ function HtmlFormat(text) {
 }
 
 
-// DetectBlocks: detect block borders and moved blocks
+// CDiffDetectBlocks: detect block borders and moved blocks
 // input: text object, block object
 
-function DetectBlocks(text, block) {
+function CDiffDetectBlocks(text, block) {
 
 	block.oldStart  = [];
 	block.oldToNew  = [];
@@ -671,7 +667,7 @@ function DetectBlocks(text, block) {
 	var realWordCounter = 0;
 
 // get old text block order
-	if (showBlockMoves) {
+	if (cDiffShowBlockMoves) {
 		j = 0;
 		i = 0;
 		do {
@@ -731,9 +727,9 @@ function DetectBlocks(text, block) {
 		lastMin = null;
 
 // sort the data by increasing start numbers into new text block info
-		for (i = 0; i < blockNumber; i ++) {
+		for (var i = 0; i < blockNumber; i ++) {
 			currMin = null;
-			for (j = 0; j < blockNumber; j ++) {
+			for (var j = 0; j < blockNumber; j ++) {
 				curr = block.oldToNew[j];
 				if ( (curr > lastMin) || (lastMin == null) ) {
 					if ( (curr < currMin) || (currMin == null) ) {
@@ -750,7 +746,7 @@ function DetectBlocks(text, block) {
 		}
 
 // detect not moved blocks
-		for (i = 0; i < blockNumber; i ++) {
+		for (var i = 0; i < blockNumber; i ++) {
 			if (block.newBlock[i] == null) {
 				if (block.newNumber[i] == i) {
 					block.newBlock[i] = 0;
@@ -759,7 +755,7 @@ function DetectBlocks(text, block) {
 		}
 
 // detect switches of neighbouring blocks
-		for (i = 0; i < blockNumber - 1; i ++) {
+		for (var i = 0; i < blockNumber - 1; i ++) {
 			if ( (block.newBlock[i] == null) && (block.newBlock[i + 1] == null) ) {
 				if (block.newNumber[i] - block.newNumber[i + 1] == 1) {
 					if ( (block.newNumber[i + 1] - block.newNumber[i + 2] != 1) || (i + 2 >= blockNumber) ) {
@@ -780,15 +776,15 @@ function DetectBlocks(text, block) {
 
 // mark all others as moved and number the moved blocks
 		j = 1;
-		for (i = 0; i < blockNumber; i ++) {
+		for (var i = 0; i < blockNumber; i ++) {
 			if ( (block.newBlock[i] == null) || (block.newBlock[i] == 1) ) {
 				block.newBlock[i] = j++;
 			}
 		}
 
 // check if a block has been moved from this block border
-		for (i = 0; i < blockNumber; i ++) {
-			for (j = 0; j < blockNumber; j ++) {
+		for (var i = 0; i < blockNumber; i ++) {
+			for (var j = 0; j < blockNumber; j ++) {
 
 				if (block.newNumber[j] == i) {
 					if (block.newBlock[j] > 0) {
