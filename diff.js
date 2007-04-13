@@ -4,7 +4,7 @@
 /*
 
 Name:    diff.js
-Version: 0.9.1 (March 23, 2007)
+Version: 0.9.2 (April 12, 2007)
 Info:    http://en.wikipedia.org/wiki/User:Cacycle/diff
 Code:    http://en.wikipedia.org/wiki/User:Cacycle/diff.js
 
@@ -31,7 +31,7 @@ With the following additional feature:
 
 This code is used by the MediaWiki in-browser text editors [[en:User:Cacycle/editor]] and [[en:User:Cacycle/wikEd]].
 
-Usage: var htmlText = CDiffString(oldText, newText);
+Usage: var htmlText = WDiffString(oldText, newText);
 
 This code has been released into the public domain.
 
@@ -71,10 +71,10 @@ block: an object that holds block move information
 
 
 // css for change indicators
-var cDiffStyleDelete = cDiffStyleDelete || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #990033;';
-var cDiffStyleInsert = cDiffStyleInsert || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #009933;';
-var cDiffStyleMoved  = cDiffStyleMoved  || 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px;';
-var cDiffStyleBlock  = cDiffStyleBlock  || [
+var wDiffStyleDelete = wDiffStyleDelete || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #990033;';
+var wDiffStyleInsert = wDiffStyleInsert || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #009933;';
+var wDiffStyleMoved  = wDiffStyleMoved  || 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px;';
+var wDiffStyleBlock  = wDiffStyleBlock  || [
 	'background-color: #ffff44;',
 	'background-color: #b0ff90;',
 	'background-color: #ffcc99;',
@@ -87,39 +87,62 @@ var cDiffStyleBlock  = cDiffStyleBlock  || [
 ];
 
 // html for change indicators, {number} is replaced by the block number, {block} is replaced by the block style
-var cDiffHtmlMovedRight  = cDiffHtmlMovedRight  || '<input type="button" value="&gt;" style="' + cDiffStyleMoved + ' {block}">';
-var cDiffHtmlMovedLeft   = cDiffHtmlMovedLeft   || '<input type="button" value="&lt;" style="' + cDiffStyleMoved + ' {block}">';
+var wDiffHtmlMovedRight  = wDiffHtmlMovedRight  || '<input type="button" value="&gt;" style="' + wDiffStyleMoved + ' {block}">';
+var wDiffHtmlMovedLeft   = wDiffHtmlMovedLeft   || '<input type="button" value="&lt;" style="' + wDiffStyleMoved + ' {block}">';
 
-var cDiffHtmlBlockStart  = cDiffHtmlBlockStart  || '<span style="{block}">';
-var cDiffHtmlBlockEnd    = cDiffHtmlBlockEnd    || '</span>';
+var wDiffHtmlBlockStart  = wDiffHtmlBlockStart  || '<span style="{block}">';
+var wDiffHtmlBlockEnd    = wDiffHtmlBlockEnd    || '</span>';
 
-var cDiffHtmlDeleteStart = cDiffHtmlDeleteStart || '<span style="' + cDiffStyleDelete + '">';
-var cDiffHtmlDeleteEnd   = cDiffHtmlDeleteEnd   || '</span>';
+var wDiffHtmlDeleteStart = wDiffHtmlDeleteStart || '<span style="' + wDiffStyleDelete + '">';
+var wDiffHtmlDeleteEnd   = wDiffHtmlDeleteEnd   || '</span>';
 
-var cDiffHtmlInsertStart = cDiffHtmlInsertStart || '<span style="' + cDiffStyleInsert + '">';
-var cDiffHtmlInsertEnd   = cDiffHtmlInsertEnd   || '</span>';
+var wDiffHtmlInsertStart = wDiffHtmlInsertStart || '<span style="' + wDiffStyleInsert + '">';
+var wDiffHtmlInsertEnd   = wDiffHtmlInsertEnd   || '</span>';
 
 // minimal number of real words for a moved block (0 for always displaying block move indicators)
-var cDiffBlockMinLength = cDiffBlockMinLength || 3;
+var wDiffBlockMinLength = wDiffBlockMinLength || 3;
 
 // exclude identical sequence starts and endings from change marking
-var cDiffWordDiff = cDiffWordDiff || true;
+var wDiffWordDiff = wDiffWordDiff || true;
 
 // enable recursive diff to resolve problematic sequences
-var cDiffRecursiveDiff = cDiffRecursiveDiff || true;
+var wDiffRecursiveDiff = wDiffRecursiveDiff || true;
 
 // enable block move display
-var cDiffShowBlockMoves = cDiffShowBlockMoves || true;
+var wDiffShowBlockMoves = wDiffShowBlockMoves || true;
 
 // compatibility fix for old name of main function
-var StringDiff = CDiffString;
+var StringDiff = WDiffString;
 
+// remove unchanged parts from final output
 
-// CDiffString: main program
+// characters before diff tag to search for previous heading, paragraph, line break, cut characters
+var wDiffHeadingBefore   = wDiffHeadingBefore   || 1500;
+var wDiffParagraphBefore = wDiffParagraphBefore || 1500;
+var wDiffLineBefore      = wDiffLineBefore      || 1000;
+var wDiffBlankBeforeMax  = wDiffBlankBeforeMax  || 1000;
+var wDiffBlankBeforeMin  = wDiffBlankBeforeMin  || 500;
+var wDiffCharsBefore     = wDiffCharsBefore     || 500;
+
+// characters after diff tag to search for next heading, paragraph, line break, or characters
+var wDiffHeadingAfter   = wDiffHeadingAfter   || 1500;
+var wDiffParagraphAfter = wDiffParagraphAfter || 1500;
+var wDiffLineAfter      = wDiffLineAfter      || 1000;
+var wDiffBlankAfterMax  = wDiffBlankAfterMax  || 1000;
+var wDiffBlankAfterMin  = wDiffBlankAfterMin  || 500;
+var wDiffCharsAfter     = wDiffCharsAfter     || 500;
+
+// maximal fragment distance to join close fragments
+var wDiffFragmentJoin = wDiffFragmentJoin || 1000;
+var wDiffOmittedChars = wDiffOmittedChars || '…';
+var wDiffOmittedLines = wDiffOmittedLines || '\n\n<small><i>(…)</i></small>\n\n';
+var wDiffNoChange     = wDiffNoChange     || '\n<i>(…)</i>\n';
+
+// WDiffString: main program
 // input: oldText, newText, strings containing the texts
 // returns: html diff
 
-function CDiffString(oldText, newText) {
+function WDiffString(oldText, newText) {
 
 	var text = {};
 	text.newWords = [];
@@ -133,50 +156,50 @@ function CDiffString(oldText, newText) {
 // trap trivial changes: no change
 	if (oldText == newText) {
 		outText = newText;
-		outText = CDiffEscape(outText);
-		outText = CDiffHtmlFormat(outText);
+		outText = WDiffEscape(outText);
+		outText = WDiffHtmlFormat(outText);
 		return(outText);
 	}
 
 // trap trivial changes: old text deleted
 	if ( (oldText == null) || (oldText.length == 0) ) {
 		outText = newText;
-		outText = CDiffEscape(outText);
-		outText = CDiffHtmlFormat(outText);
-		outText = cDiffHtmlInsertStart + outText + cDiffHtmlInsertEnd;
+		outText = WDiffEscape(outText);
+		outText = WDiffHtmlFormat(outText);
+		outText = wDiffHtmlInsertStart + outText + wDiffHtmlInsertEnd;
 		return(outText);
 	}
 
 // trap trivial changes: new text deleted
 	if ( (newText == null) || (newText.length == 0) ) {
 		outText = oldText;
-		outText = CDiffEscape(outText);
-		outText = CDiffHtmlFormat(outText);
-		outText = cDiffHtmlDeleteStart + outText + cDiffHtmlDeleteEnd;
+		outText = WDiffEscape(outText);
+		outText = WDiffHtmlFormat(outText);
+		outText = wDiffHtmlDeleteStart + outText + wDiffHtmlDeleteEnd;
 		return(outText);
 	}
 
 // split new and old text into words
-	CDiffSplitText(oldText, newText, text);
+	WDiffSplitText(oldText, newText, text);
 
 // calculate diff information
-	CDiffText(text);
+	WDiffText(text);
 
 //detect block borders and moved blocks
-	CDiffDetectBlocks(text, block);
+	WDiffDetectBlocks(text, block);
 
 // process diff data into formatted html text
-	outText = CDiffToHtml(text, block);
+	outText = WDiffToHtml(text, block);
 
 	return(outText);
 }
 
 
-// CDiffSplitText: split new and old text into words
+// WDiffSplitText: split new and old text into words
 // input: oldText, newText, strings containing the texts
 // changes: text.newWords and text.oldWords, arrays containing the texts in arrays of words
 
-function CDiffSplitText(oldText, newText, text) {
+function WDiffSplitText(oldText, newText, text) {
 
 // convert strange spaces
 	oldText = oldText.replace(/[\t\v\u00A0\u2028\u2029]+/g, ' ');
@@ -206,12 +229,12 @@ function CDiffSplitText(oldText, newText, text) {
 }
 
 
-// CDiffText: calculate diff information
+// WDiffText: calculate diff information
 // input: text.newWords and text.oldWords, arrays containing the texts in arrays of words
 // optionally for recursive calls: newStart, newEnd, oldStart, oldEnd, recursionLevel
 // changes: text.newToOld and text.oldToNew, containing the line numbers in the other version
 
-function CDiffText(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
+function WDiffText(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 	symbol = new Object();
 	symbol.newCtr = [];
@@ -327,7 +350,7 @@ function CDiffText(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 // recursively diff still unresolved regions downwards
 
-	if (cDiffRecursiveDiff) {
+	if (wDiffRecursiveDiff) {
 		i = newStart;
 		j = oldStart;
 		while (i < newEnd) {
@@ -357,7 +380,7 @@ function CDiffText(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 				if ( (iLength > 0) && (jLength > 0) ) {
 					if ( (iLength > 1) || (jLength > 1) ) {
 						if ( (iStart != newStart) || (iEnd != newEnd) || (jStart != oldStart) || (jEnd != oldEnd) ) {
-							CDiffText(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
+							WDiffText(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
 						}
 					}
 				}
@@ -371,7 +394,7 @@ function CDiffText(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 // recursively diff still unresolved regions upwards
 
-	if (cDiffRecursiveDiff) {
+	if (wDiffRecursiveDiff) {
 		i = newEnd - 1;
 		j = oldEnd - 1;
 		while (i >= newStart) {
@@ -401,7 +424,7 @@ function CDiffText(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 				if ( (iLength > 0) && (jLength > 0) ) {
 					if ( (iLength > 1) || (jLength > 1) ) {
 						if ( (iStart != newStart) || (iEnd != newEnd) || (jStart != oldStart) || (jEnd != oldEnd) ) {
-							CDiffText(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
+							WDiffText(text, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
 						}
 					}
 				}
@@ -416,13 +439,13 @@ function CDiffText(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 }
 
 
-// CDiffToHtml: process diff data into formatted html text
+// WDiffToHtml: process diff data into formatted html text
 // input: text.newWords and text.oldWords, arrays containing the texts in arrays of words
 //   text.newToOld and text.oldToNew, containing the line numbers in the other version
 //   block data structure
 // returns: outText, a html string
 
-function CDiffToHtml(text, block) {
+function WDiffToHtml(text, block) {
 
 	var outText = text.message;
 
@@ -467,18 +490,18 @@ function CDiffToHtml(text, block) {
 			if (moved > 0) {
 
 // mark block as inserted text
-				if (block.newWords[blockNumber] < cDiffBlockMinLength) {
-					identStart = cDiffHtmlInsertStart;
-					identEnd = cDiffHtmlInsertEnd;
+				if (block.newWords[blockNumber] < wDiffBlockMinLength) {
+					identStart = wDiffHtmlInsertStart;
+					identEnd = wDiffHtmlInsertEnd;
 				}
 
 // mark block by color
 				else {
-					if (moved > cDiffStyleBlock.length) {
-						moved = cDiffStyleBlock.length;
+					if (moved > wDiffStyleBlock.length) {
+						moved = wDiffStyleBlock.length;
 					}
-					identStart = CDiffHtmlCustomize(cDiffHtmlBlockStart, moved - 1);
-					identEnd = cDiffHtmlBlockEnd;
+					identStart = WDiffHtmlCustomize(wDiffHtmlBlockStart, moved - 1);
+					identEnd = wDiffHtmlBlockEnd;
 				}
 			}
 
@@ -505,7 +528,7 @@ function CDiffToHtml(text, block) {
 	for (var m = 0; m < movedIndex.length; m ++) {
 
 // insert the block as deleted text
-		if (block.newWords[ movedIndex[m] ] < cDiffBlockMinLength) {
+		if (block.newWords[ movedIndex[m] ] < wDiffBlockMinLength) {
 			var movedStart = block.newStart[ movedIndex[m] ];
 			var movedLength = block.newLength[ movedIndex[m] ];
 			var str = '';
@@ -513,19 +536,19 @@ function CDiffToHtml(text, block) {
 				str += text.newWords[n];
 			}
 			str = str.replace(/\n/g, '&para;<br>');
-			blockText += cDiffHtmlDeleteStart + CDiffEscape(str) + cDiffHtmlDeleteEnd;
+			blockText += wDiffHtmlDeleteStart + WDiffEscape(str) + wDiffHtmlDeleteEnd;
 		}
 
 // add a placeholder / move direction indicator
 		else {
-			if (movedBlock[m] > cDiffStyleBlock.length) {
-				movedBlock[m] = cDiffStyleBlock.length;
+			if (movedBlock[m] > wDiffStyleBlock.length) {
+				movedBlock[m] = wDiffStyleBlock.length;
 			}
 			if (movedLeft[m]) {
-				blockText += CDiffHtmlCustomize(cDiffHtmlMovedLeft, movedBlock[m] - 1);
+				blockText += WDiffHtmlCustomize(wDiffHtmlMovedLeft, movedBlock[m] - 1);
 			}
 			else {
-				blockText += CDiffHtmlCustomize(cDiffHtmlMovedRight, movedBlock[m] - 1);
+				blockText += WDiffHtmlCustomize(wDiffHtmlMovedRight, movedBlock[m] - 1);
 			}
 		}
 	}
@@ -558,7 +581,7 @@ function CDiffToHtml(text, block) {
 // remove leading and trailing similarities betweein delText and ins from highlighting
 	var preText = '';
 	var postText = '';
-	if (cDiffWordDiff) {
+	if (wDiffWordDiff) {
 		if ( (delText != '') && (insText != '') ) {
 
 // remove leading similarities
@@ -582,16 +605,16 @@ function CDiffToHtml(text, block) {
 		outText += blockText;
 	}
 	if (identText != '') {
-		outText += identStart + CDiffEscape(identText) + identEnd;
+		outText += identStart + WDiffEscape(identText) + identEnd;
 	}
 	outText += preText;
 	if (delText != '') {
-		delText = cDiffHtmlDeleteStart + CDiffEscape(delText) + cDiffHtmlDeleteEnd;
+		delText = wDiffHtmlDeleteStart + WDiffEscape(delText) + wDiffHtmlDeleteEnd;
 		delText = delText.replace(/\n/g, '&para;<br>');
 		outText += delText;
 	}
 	if (insText != '') {
-		insText = cDiffHtmlInsertStart + CDiffEscape(insText) + cDiffHtmlInsertEnd;
+		insText = wDiffHtmlInsertStart + WDiffEscape(insText) + wDiffHtmlInsertEnd;
 		insText = insText.replace(/\n/g, '&para;<br>');
 		outText += insText;
 	}
@@ -600,15 +623,15 @@ function CDiffToHtml(text, block) {
 	} while (i <= text.newWords.length);
 
 	outText += '\n';
-	outText = CDiffHtmlFormat(outText);
+	outText = WDiffHtmlFormat(outText);
 
 	return(outText);
 }
 
 
-// CDiffEscape: replaces html-sensitive characters in output text with character entities
+// WDiffEscape: replaces html-sensitive characters in output text with character entities
 
-function CDiffEscape(text) {
+function WDiffEscape(text) {
 
 	text = text.replace(/&/g, "&amp;");
 	text = text.replace(/</g, "&lt;");
@@ -621,10 +644,10 @@ function CDiffEscape(text) {
 
 // HtmlCustomize: customize indicator html: replace {number} with the block number, {block} with the block style
 
-function CDiffHtmlCustomize(text, block) {
+function WDiffHtmlCustomize(text, block) {
 
 	text = text.replace(/\{number\}/, block);
-	text = text.replace(/\{block\}/, cDiffStyleBlock[block]);
+	text = text.replace(/\{block\}/, wDiffStyleBlock[block]);
 
 	return(text);
 }
@@ -634,7 +657,7 @@ function CDiffHtmlCustomize(text, block) {
 
 // HtmlFormat: replaces newlines and multiple spaces in text with html code
 
-function CDiffHtmlFormat(text) {
+function WDiffHtmlFormat(text) {
 
 	text = text.replace(/  /g, ' &nbsp;');
 	text = text.replace(/\n/g, '<br>');
@@ -643,10 +666,10 @@ function CDiffHtmlFormat(text) {
 }
 
 
-// CDiffDetectBlocks: detect block borders and moved blocks
+// WDiffDetectBlocks: detect block borders and moved blocks
 // input: text object, block object
 
-function CDiffDetectBlocks(text, block) {
+function WDiffDetectBlocks(text, block) {
 
 	block.oldStart  = [];
 	block.oldToNew  = [];
@@ -667,7 +690,7 @@ function CDiffDetectBlocks(text, block) {
 	var realWordCounter = 0;
 
 // get old text block order
-	if (cDiffShowBlockMoves) {
+	if (wDiffShowBlockMoves) {
 		j = 0;
 		i = 0;
 		do {
@@ -806,6 +829,245 @@ function CDiffDetectBlocks(text, block) {
 		}
 	}
 	return;
+}
+
+
+// WDiffShortenOutput: remove unchanged parts from final output
+// input: the output of WDiffString
+// returns: the text with removed unchanged passages
+
+function WDiffShortenOutput(diffText) {
+
+// html <br/> to newlines
+	diffText = diffText.replace(/<br[^>]*>/g, '\n');
+
+// scan for the non-nested diff html tags
+	var regExpDiff = new RegExp('<\\w+[^>]*>.*?<\\/\\w+[^>]*>', 'g');
+	var tagStart = [];
+	var tagEnd = [];
+	var i = 0;
+	var found;
+	while ( (found = regExpDiff.exec(diffText)) != null ) {
+
+// combine consecutive diff tags
+		if ( (i > 0) && (tagEnd[i - 1] == found.index) ) {
+			tagEnd[i - 1] = found.index + found[0].length;
+		}
+		else {
+			tagStart[i] = found.index;
+			tagEnd[i] = found.index + found[0].length;
+			i ++;
+		}
+	}
+
+// no diff tags detected
+	if (tagStart.length == 0) {
+		return(wDiffNoChange);
+	}
+
+// define regexps
+	var regExpHeading = new RegExp('\\n=+.+?=+ *\\n|\\n\\{\\||\\n\\|\\}', 'g');
+	var regExpParagraph = new RegExp('\\n\\n+', 'g');
+	var regExpLine = new RegExp('\\n+', 'g');
+	var regExpBlank = new RegExp('\\s+', 'g');
+
+// determine fragment border positions around diff tags
+	var rangeStart = [];
+	var rangeEnd = [];
+	var rangeStartType = [];
+	var rangeEndType = [];
+	for (var i = 0; i < tagStart.length; i ++) {
+		var found;
+
+// find last heading before diff tag
+		var lastPos = tagStart[i] - wDiffHeadingBefore;
+		if (lastPos < 0) {
+			lastPos = 0;
+		}
+		regExpHeading.lastIndex = lastPos;
+		while ( (found = regExpHeading.exec(diffText)) != null ) {
+			if (found.index > tagStart[i]) {
+				break;
+			}
+			rangeStart[i] = found.index;
+			rangeStartType[i] = 'heading';
+		}
+
+// find last paragraph before diff tag
+		if (rangeStart[i] == null) {
+			lastPos = tagStart[i] - wDiffParagraphBefore;
+			if (lastPos < 0) {
+				lastPos = 0;
+			}
+			regExpParagraph.lastIndex = lastPos;
+			while ( (found = regExpParagraph.exec(diffText)) != null ) {
+				if (found.index > tagStart[i]) {
+					break;
+				}
+				rangeStart[i] = found.index;
+				rangeStartType[i] = 'paragraph';
+			}
+		}
+
+// find last line break before diff tag
+		if (rangeStart[i] == null) {
+			lastPos = tagStart[i] - wDiffLineBefore;
+			if (lastPos < 0) {
+				lastPos = 0;
+			}
+			regExpLine.lastIndex = lastPos;
+			while ( (found = regExpLine.exec(diffText)) != null ) {
+				if (found.index > tagStart[i]) {
+					break;
+				}
+				rangeStart[i] = found.index;
+				rangeStartType[i] = 'line';
+			}
+		}
+
+// find blank before diff tag
+		if (rangeStart[i] == null) {
+			lastPos = tagStart[i] - wDiffBlankBeforeMax;
+			if (lastPos < 0) {
+				lastPos = 0;
+			}
+			regExpBlank.lastIndex = lastPos;
+			if ( (found = regExpBlank.exec(diffText)) != null ) {
+				if (found.index < tagStart[i] - wDiffBlankBeforeMin) {
+					rangeStart[i] = found.index;
+					rangeStartType[i] = 'blank';
+				}
+			}
+		}
+
+// fixed number of chars before diff tag
+		if (rangeStart[i] == null) {
+			rangeStart[i] = tagStart[i] - wDiffCharsBefore;
+			rangeStartType[i] = 'chars';
+			if (rangeStart[i] < 0) {
+				rangeStart[i] = 0;
+			}
+		}
+
+// find first heading after diff tag
+		regExpHeading.lastIndex = tagEnd[i];
+		if ( (found = regExpHeading.exec(diffText)) != null ) {
+			if (found.index < tagEnd[i] + wDiffHeadingAfter) {
+				rangeEnd[i] = found.index + found[0].length;
+				rangeEndType[i] = 'heading';
+			}
+		}
+
+// find first paragraph after diff tag
+		if (rangeEnd[i] == null) {
+			regExpParagraph.lastIndex = tagEnd[i];
+			if ( (found = regExpParagraph.exec(diffText)) != null ) {
+				if (found.index < tagEnd[i] + wDiffParagraphAfter) {
+					rangeEnd[i] = found.index;
+					rangeEndType[i] = 'paragraph';
+				}
+			}
+		}
+
+// find first line break after diff tag
+		if (rangeEnd[i] == null) {
+			regExpLine.lastIndex = tagEnd[i];
+			if ( (found = regExpLine.exec(diffText)) != null ) {
+				if (found.index < tagEnd[i] + wDiffLineAfter) {
+					rangeEnd[i] = found.index;
+					rangeEndType[i] = 'break';
+				}
+			}
+		}
+
+// find blank after diff tag
+		if (rangeEnd[i] == null) {
+			regExpBlank.lastIndex = tagEnd[i] + wDiffBlankAfterMin;
+			if ( (found = regExpBlank.exec(diffText)) != null ) {
+				if (found.index < tagEnd[i] + wDiffBlankAfterMax) {
+					rangeEnd[i] = found.index;
+					rangeEndType[i] = 'blank';
+				}
+			}
+		}
+
+// fixed number of chars after diff tag
+		if (rangeEnd[i] == null) {
+			rangeEnd[i] = tagEnd[i] + wDiffCharsAfter;
+			if (rangeEnd[i] > diffText.length) {
+				rangeEnd[i] = diffText.length;
+				rangeEndType[i] = 'chars';
+			}
+		}
+	}
+
+// remove overlaps, join close fragments
+	var fragmentStart = [];
+	var fragmentEnd = [];
+	var fragmentStartType = [];
+	var fragmentEndType = [];
+	fragmentStart[0] = rangeStart[0];
+	fragmentEnd[0] = rangeEnd[0];
+	fragmentStartType[0] = rangeStartType[0];
+	fragmentEndType[0] = rangeEndType[0];
+	var j = 1;
+	for (var i = 1; i < rangeStart.length; i ++) {
+		if (rangeStart[i] > fragmentEnd[j - 1] + wDiffFragmentJoin) {
+			fragmentStart[j] = rangeStart[i];
+			fragmentEnd[j] = rangeEnd[i];
+			fragmentStartType[j] = rangeStartType[i];
+			fragmentEndType[j] = rangeEndType[i];
+			j ++;
+		}
+		else {
+			fragmentEnd[j - 1] = rangeEnd[i];
+			fragmentEndType[j - 1] = rangeEndType[i];
+		}
+	}
+
+// assemble the fragments
+	var outText = '';
+	for (var i = 0; i < fragmentStart.length; i ++) {
+
+// get text fragment
+		var fragment = diffText.substring(fragmentStart[i], fragmentEnd[i]);
+		var fragment = fragment.replace(/^\n+|\n+$/g, '');
+
+// add inline marks for omitted chars and words
+		if (fragmentStart[i] > 0) {
+			if (fragmentStartType[i] == 'chars') {
+				fragment = wDiffOmittedChars + fragment;
+			}
+			else if (fragmentStartType[i] == 'blank') {
+				fragment = wDiffOmittedChars + ' ' + fragment;
+			}
+		}
+		if (fragmentEnd[i] < diffText.length) {
+			if (fragmentStartType[i] == 'chars') {
+				fragment = fragment + wDiffOmittedChars;
+			}
+			else if (fragmentStartType[i] == 'blank') {
+				fragment = fragment + ' ' + wDiffOmittedChars;
+			}
+		}
+
+// add omitted line separator
+		if (fragmentStart[i] > 0) {
+			outText += wDiffOmittedLines;
+		}
+		outText += fragment;
+	}
+
+// add trailing omitted line separator
+	if (fragmentEnd[i - 1] < diffText.length) {
+		outText = outText + wDiffOmittedLines;
+	}
+	outText = outText.replace(/^\n+|\n+$/g, '');
+
+// convert to html linebreaks
+	outText = outText.replace(/\n/g, '<br />');
+
+	return(outText);
 }
 
 
