@@ -4,7 +4,7 @@
 /*
 
 Name:    diff.js
-Version: 0.9.2 (April 12, 2007)
+Version: 0.9.2a (April 14, 2007)
 Info:    http://en.wikipedia.org/wiki/User:Cacycle/diff
 Code:    http://en.wikipedia.org/wiki/User:Cacycle/diff.js
 
@@ -28,6 +28,7 @@ With the following additional feature:
 * Additional post-pass 5 code for resolving islands caused by adding
 	two common words at the end of sequences of common words
 * Additional detection of block borders and color coding of moved blocks and their original position
+* Optional "intelligent" omission of unchanged parts from the output
 
 This code is used by the MediaWiki in-browser text editors [[en:User:Cacycle/editor]] and [[en:User:Cacycle/wikEd]].
 
@@ -119,7 +120,8 @@ var StringDiff = WDiffString;
 // characters before diff tag to search for previous heading, paragraph, line break, cut characters
 var wDiffHeadingBefore   = wDiffHeadingBefore   || 1500;
 var wDiffParagraphBefore = wDiffParagraphBefore || 1500;
-var wDiffLineBefore      = wDiffLineBefore      || 1000;
+var wDiffLineBeforeMax   = wDiffLineBeforeMax   || 1000;
+var wDiffLineBeforeMin   = wDiffLineBeforeMin   || 500;
 var wDiffBlankBeforeMax  = wDiffBlankBeforeMax  || 1000;
 var wDiffBlankBeforeMin  = wDiffBlankBeforeMin  || 500;
 var wDiffCharsBefore     = wDiffCharsBefore     || 500;
@@ -127,7 +129,8 @@ var wDiffCharsBefore     = wDiffCharsBefore     || 500;
 // characters after diff tag to search for next heading, paragraph, line break, or characters
 var wDiffHeadingAfter   = wDiffHeadingAfter   || 1500;
 var wDiffParagraphAfter = wDiffParagraphAfter || 1500;
-var wDiffLineAfter      = wDiffLineAfter      || 1000;
+var wDiffLineAfterMax   = wDiffLineAfterMax   || 1000;
+var wDiffLineAfterMin   = wDiffLineAfterMin   || 500;
 var wDiffBlankAfterMax  = wDiffBlankAfterMax  || 1000;
 var wDiffBlankAfterMin  = wDiffBlankAfterMin  || 500;
 var wDiffCharsAfter     = wDiffCharsAfter     || 500;
@@ -137,6 +140,7 @@ var wDiffFragmentJoin = wDiffFragmentJoin || 1000;
 var wDiffOmittedChars = wDiffOmittedChars || '…';
 var wDiffOmittedLines = wDiffOmittedLines || '\n\n<small><i>(…)</i></small>\n\n';
 var wDiffNoChange     = wDiffNoChange     || '\n<i>(…)</i>\n';
+
 
 // WDiffString: main program
 // input: oldText, newText, strings containing the texts
@@ -834,7 +838,7 @@ function WDiffDetectBlocks(text, block) {
 
 // WDiffShortenOutput: remove unchanged parts from final output
 // input: the output of WDiffString
-// returns: the text with removed unchanged passages
+// returns: the text with removed unchanged passages indicated by (...)
 
 function WDiffShortenOutput(diffText) {
 
@@ -842,7 +846,7 @@ function WDiffShortenOutput(diffText) {
 	diffText = diffText.replace(/<br[^>]*>/g, '\n');
 
 // scan for the non-nested diff html tags
-	var regExpDiff = new RegExp('<\\w+[^>]*>.*?<\\/\\w+[^>]*>', 'g');
+	var regExpDiff = new RegExp('<\\w+[^>]*>(.|\n)*?<\\/\\w+[^>]*>', 'g');
 	var tagStart = [];
 	var tagEnd = [];
 	var i = 0;
@@ -859,7 +863,6 @@ function WDiffShortenOutput(diffText) {
 			i ++;
 		}
 	}
-
 // no diff tags detected
 	if (tagStart.length == 0) {
 		return(wDiffNoChange);
@@ -909,15 +912,15 @@ function WDiffShortenOutput(diffText) {
 			}
 		}
 
-// find last line break before diff tag
+// find line break before diff tag
 		if (rangeStart[i] == null) {
-			lastPos = tagStart[i] - wDiffLineBefore;
+			lastPos = tagStart[i] - wDiffLineBeforeMax;
 			if (lastPos < 0) {
 				lastPos = 0;
 			}
 			regExpLine.lastIndex = lastPos;
 			while ( (found = regExpLine.exec(diffText)) != null ) {
-				if (found.index > tagStart[i]) {
+				if (found.index > tagStart[i] - wDiffLineBeforeMin) {
 					break;
 				}
 				rangeStart[i] = found.index;
@@ -932,11 +935,12 @@ function WDiffShortenOutput(diffText) {
 				lastPos = 0;
 			}
 			regExpBlank.lastIndex = lastPos;
-			if ( (found = regExpBlank.exec(diffText)) != null ) {
-				if (found.index < tagStart[i] - wDiffBlankBeforeMin) {
-					rangeStart[i] = found.index;
-					rangeStartType[i] = 'blank';
+			while ( (found = regExpBlank.exec(diffText)) != null ) {
+				if (found.index > tagStart[i] - wDiffBlankBeforeMin) {
+					break;
 				}
+				rangeStart[i] = found.index;
+				rangeStartType[i] = 'blank';
 			}
 		}
 
@@ -971,9 +975,9 @@ function WDiffShortenOutput(diffText) {
 
 // find first line break after diff tag
 		if (rangeEnd[i] == null) {
-			regExpLine.lastIndex = tagEnd[i];
+			regExpLine.lastIndex = tagEnd[i] + wDiffLineAfterMin;
 			if ( (found = regExpLine.exec(diffText)) != null ) {
-				if (found.index < tagEnd[i] + wDiffLineAfter) {
+				if (found.index < tagEnd[i] + wDiffLineAfterMax) {
 					rangeEnd[i] = found.index;
 					rangeEndType[i] = 'break';
 				}
