@@ -846,7 +846,7 @@ function WDiffShortenOutput(diffText) {
 	diffText = diffText.replace(/<br[^>]*>/g, '\n');
 
 // scan for the non-nested diff html tags
-	var regExpDiff = new RegExp('<\\w+[^>]*>(.|\n)*?<\\/\\w+[^>]*>', 'g');
+	var regExpDiff = new RegExp('<(span|div|ins|del)\\b[^>]*>(.|\n)*?<\\/\\1\\b[^>]*>|<input\\b[^>]*>', 'g');
 	var tagStart = [];
 	var tagEnd = [];
 	var i = 0;
