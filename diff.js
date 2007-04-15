@@ -4,11 +4,11 @@
 /*
 
 Name:    diff.js
-Version: 0.9.2a (April 14, 2007)
+Version: 0.9.2b (April 14, 2007)
 Info:    http://en.wikipedia.org/wiki/User:Cacycle/diff
 Code:    http://en.wikipedia.org/wiki/User:Cacycle/diff.js
 
-JavaScript diff algorithm by [[User:Cacycle]] (http://en.wikipedia.org/wiki/User_talk:Cacycle).
+JavaScript diff algorithm by [[en:User:Cacycle]] (http://en.wikipedia.org/wiki/User_talk:Cacycle).
 Outputs html/css-formatted new text with highlighted deletions, inserts, and block moves.
 
 The program uses cross-browser code and should work with all modern browsers. It has been tested with:
@@ -16,6 +16,7 @@ The program uses cross-browser code and should work with all modern browsers. It
 * Mozilla SeaMonkey 1.0
 * Opera 8.53
 * Internet Explorer 6.0.2900.2180
+* Internet Explorer 7.0.5730.11
 
 An implementation of the word-based algorithm from:
 
@@ -24,13 +25,14 @@ http://doi.acm.org/10.1145/359460.359467
 
 With the following additional feature:
 
-* Word types have been optimized for Wikipedia source texts
+* Word types have been optimized for MediaWiki source texts
 * Additional post-pass 5 code for resolving islands caused by adding
 	two common words at the end of sequences of common words
 * Additional detection of block borders and color coding of moved blocks and their original position
 * Optional "intelligent" omission of unchanged parts from the output
 
-This code is used by the MediaWiki in-browser text editors [[en:User:Cacycle/editor]] and [[en:User:Cacycle/wikEd]].
+This code is used by the MediaWiki in-browser text editors [[en:User:Cacycle/editor]] and [[en:User:Cacycle/wikEd]]
+and the enhanced diff view tool wikEdDiff [[en:User:Cacycle/wikEd]].
 
 Usage: var htmlText = WDiffString(oldText, newText);
 
@@ -148,6 +150,10 @@ var wDiffNoChange     = wDiffNoChange     || '\n<i>(…)</i>\n';
 
 function WDiffString(oldText, newText) {
 
+// IE / Mac fix
+	oldText = oldText.replace(/(\r\n)/g, '\n');
+	newText = newText.replace(/(\r\n)/g, '\n');
+
 	var text = {};
 	text.newWords = [];
 	text.oldWords = [];
@@ -195,6 +201,9 @@ function WDiffString(oldText, newText) {
 // process diff data into formatted html text
 	outText = WDiffToHtml(text, block);
 
+// IE fix
+	outText = outText.replace(/> ( *)</g, '>&nbsp;$1<');
+
 	return(outText);
 }
 
@@ -206,8 +215,8 @@ function WDiffString(oldText, newText) {
 function WDiffSplitText(oldText, newText, text) {
 
 // convert strange spaces
-	oldText = oldText.replace(/[\t\v\u00A0\u2028\u2029]+/g, ' ');
-	newText = newText.replace(/[\t\v\u00A0\u2028\u2029]+/g, ' ');
+	oldText = oldText.replace(/[\t\v\u00a0\u2028\u2029]+/g, ' ');
+	newText = newText.replace(/[\t\v\u00a0\u2028\u2029]+/g, ' ');
 
 // split old text into words
 
@@ -637,10 +646,10 @@ function WDiffToHtml(text, block) {
 
 function WDiffEscape(text) {
 
-	text = text.replace(/&/g, "&amp;");
-	text = text.replace(/</g, "&lt;");
-	text = text.replace(/>/g, "&gt;");
-	text = text.replace(/"/g, "&quot;"); //"
+	text = text.replace(/&/g, '&amp;');
+	text = text.replace(/</g, '&lt;');
+	text = text.replace(/>/g, '&gt;');
+	text = text.replace(/\"/g, '&quot;');
 
 	return(text);
 }
