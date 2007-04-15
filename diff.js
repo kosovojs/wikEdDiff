@@ -140,7 +140,7 @@ var wDiffCharsAfter     = wDiffCharsAfter     || 500;
 // maximal fragment distance to join close fragments
 var wDiffFragmentJoin = wDiffFragmentJoin || 1000;
 var wDiffOmittedChars = wDiffOmittedChars || '…';
-var wDiffOmittedLines = wDiffOmittedLines || '\n\n<small><i>(…)</i></small>\n\n';
+var wDiffOmittedLines = wDiffOmittedLines || '<div style="margin: 1em 10%;"><hr style="height: 2px;"></div>';
 var wDiffNoChange     = wDiffNoChange     || '\n<i>(…)</i>\n';
 
 
