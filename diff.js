@@ -683,8 +683,6 @@ function WDiffHtmlCustomize(text, block) {
 }
 
 
-
-
 // HtmlFormat: replaces newlines and multiple spaces in text with html code
 
 function WDiffHtmlFormat(text) {
@@ -889,6 +887,7 @@ function WDiffShortenOutput(diffText) {
 			i ++;
 		}
 	}
+
 // no diff tags detected
 	if (tagStart.length == 0) {
 		return(wDiffNoChange);
