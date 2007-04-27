@@ -4,7 +4,7 @@
 /*
 
 Name:    diff.js
-Version: 0.9.2b (April 14, 2007)
+Version: 0.9.3 (April 27, 2007)
 Info:    http://en.wikipedia.org/wiki/User:Cacycle/diff
 Code:    http://en.wikipedia.org/wiki/User:Cacycle/diff.js
 
@@ -114,9 +114,6 @@ var wDiffRecursiveDiff = wDiffRecursiveDiff || true;
 // enable block move display
 var wDiffShowBlockMoves = wDiffShowBlockMoves || true;
 
-// compatibility fix for old name of main function
-var StringDiff = WDiffString;
-
 // remove unchanged parts from final output
 
 // characters before diff tag to search for previous heading, paragraph, line break, cut characters
@@ -141,7 +138,10 @@ var wDiffCharsAfter     = wDiffCharsAfter     || 500;
 var wDiffFragmentJoin = wDiffFragmentJoin || 1000;
 var wDiffOmittedChars = wDiffOmittedChars || '…';
 var wDiffOmittedLines = wDiffOmittedLines || '<hr style="height: 2px; margin: 1em 10%;">';
-var wDiffNoChange     = wDiffNoChange     || '\n<i>(…)</i>\n';
+var wDiffNoChange     = wDiffNoChange     || '<hr style="height: 2px; margin: 1em 20%;">';
+
+// compatibility fix for old name of main function
+var StringDiff = WDiffString;
 
 
 // WDiffString: main program
@@ -463,8 +463,9 @@ function WDiffToHtml(text, block) {
 	var outText = text.message;
 
 	var blockNumber = 0;
-	i = 0;
-	j = 0;
+	var i = 0;
+	var j = 0;
+	var movedAsInsertion;
 	do {
 		var movedIndex = [];
 		var movedBlock = [];
@@ -474,7 +475,6 @@ function WDiffToHtml(text, block) {
 		var delText = '';
 		var insText = '';
 		var identStart = '';
-		var identEnd = '';
 
 // detect block boundary
 		if ( (text.newToOld[i] != j) || (blockNumber == 0 ) ) {
@@ -483,156 +483,173 @@ function WDiffToHtml(text, block) {
 // block moved right
 				var moved = block.newRight[blockNumber];
 				if (moved > 0) {
-				var index = block.newRightIndex[blockNumber];
-				movedIndex.push(index);
-				movedBlock.push(moved);
-				movedLeft.push(false);
-			}
+					var index = block.newRightIndex[blockNumber];
+					movedIndex.push(index);
+					movedBlock.push(moved);
+					movedLeft.push(false);
+				}
 
 // block moved left
-			moved = block.newLeft[blockNumber];
-			if (moved > 0) {
-				var index = block.newLeftIndex[blockNumber];
-				movedIndex.push(index);
-				movedBlock.push(moved);
-				movedLeft.push(true);
-			}
+				moved = block.newLeft[blockNumber];
+				if (moved > 0) {
+					var index = block.newLeftIndex[blockNumber];
+					movedIndex.push(index);
+					movedBlock.push(moved);
+					movedLeft.push(true);
+				}
 
 // check if a block starts here
-			moved = block.newBlock[blockNumber];
-			if (moved > 0) {
+				moved = block.newBlock[blockNumber];
+				if (moved > 0) {
+
 
 // mark block as inserted text
-				if (block.newWords[blockNumber] < wDiffBlockMinLength) {
-					identStart = wDiffHtmlInsertStart;
-					identEnd = wDiffHtmlInsertEnd;
-				}
+					if (block.newWords[blockNumber] < wDiffBlockMinLength) {
+						identStart = wDiffHtmlInsertStart;
+						movedAsInsertion = true;
+					}
 
 // mark block by color
-				else {
-					if (moved > wDiffStyleBlock.length) {
-						moved = wDiffStyleBlock.length;
+					else {
+						if (moved > wDiffStyleBlock.length) {
+							moved = wDiffStyleBlock.length;
+						}
+						identStart = WDiffHtmlCustomize(wDiffHtmlBlockStart, moved - 1);
+						movedAsInsertion = false;
 					}
-					identStart = WDiffHtmlCustomize(wDiffHtmlBlockStart, moved - 1);
-					identEnd = wDiffHtmlBlockEnd;
+				}
+				else if (movedAsInsertion != null) {
+					if (movedAsInsertion == false) {
+						identStart = wDiffHtmlBlockEnd;
+					}
+					else {
+						identStart = wDiffHtmlInsertEnd;
+					}
+					movedAsInsertion = null;
+				}
+
+				if (i >= text.newWords.length) {
+					i ++;
+				}
+				else {
+					j = text.newToOld[i];
+					blockNumber ++;
 				}
 			}
-
-			if (i >= text.newWords.length) {
-				i ++;
-			}
-			else {
-				j = text.newToOld[i];
-				blockNumber ++;
-			}
 		}
-	}
 
 // get the correct order if moved to the left as well as to the right from here
-	if (movedIndex.length == 2) {
-		if (movedIndex[0] > movedIndex[1]) {
-			movedIndex.reverse();
-			movedBlock.reverse();
-			movedLeft.reverse();
+		if (movedIndex.length == 2) {
+			if (movedIndex[0] > movedIndex[1]) {
+				movedIndex.reverse();
+				movedBlock.reverse();
+				movedLeft.reverse();
+			}
 		}
-	}
 
 // handle left and right block moves from this position
-	for (var m = 0; m < movedIndex.length; m ++) {
+		for (var m = 0; m < movedIndex.length; m ++) {
 
 // insert the block as deleted text
-		if (block.newWords[ movedIndex[m] ] < wDiffBlockMinLength) {
-			var movedStart = block.newStart[ movedIndex[m] ];
-			var movedLength = block.newLength[ movedIndex[m] ];
-			var str = '';
-			for (var n = movedStart; n < movedStart + movedLength; n ++) {
-				str += text.newWords[n];
+			if (block.newWords[ movedIndex[m] ] < wDiffBlockMinLength) {
+				var movedStart = block.newStart[ movedIndex[m] ];
+				var movedLength = block.newLength[ movedIndex[m] ];
+				var str = '';
+				for (var n = movedStart; n < movedStart + movedLength; n ++) {
+					str += text.newWords[n];
+				}
+				str = str.replace(/\n/g, '&para;<br>');
+				blockText += wDiffHtmlDeleteStart + WDiffEscape(str) + wDiffHtmlDeleteEnd;
 			}
-			str = str.replace(/\n/g, '&para;<br>');
-			blockText += wDiffHtmlDeleteStart + WDiffEscape(str) + wDiffHtmlDeleteEnd;
-		}
 
 // add a placeholder / move direction indicator
-		else {
-			if (movedBlock[m] > wDiffStyleBlock.length) {
-				movedBlock[m] = wDiffStyleBlock.length;
-			}
-			if (movedLeft[m]) {
-				blockText += WDiffHtmlCustomize(wDiffHtmlMovedLeft, movedBlock[m] - 1);
-			}
 			else {
-				blockText += WDiffHtmlCustomize(wDiffHtmlMovedRight, movedBlock[m] - 1);
+				if (movedBlock[m] > wDiffStyleBlock.length) {
+					movedBlock[m] = wDiffStyleBlock.length;
+				}
+				if (movedLeft[m]) {
+					blockText += WDiffHtmlCustomize(wDiffHtmlMovedLeft, movedBlock[m] - 1);
+				}
+				else {
+					blockText += WDiffHtmlCustomize(wDiffHtmlMovedRight, movedBlock[m] - 1);
+				}
 			}
 		}
-	}
 
 // collect consecutive identical text
-	while ( (i < text.newWords.length) && (j < text.oldWords.length) ) {
-		if ( (text.newToOld[i] == null) || (text.oldToNew[j] == null) ) {
-			break;
+		while ( (i < text.newWords.length) && (j < text.oldWords.length) ) {
+			if ( (text.newToOld[i] == null) || (text.oldToNew[j] == null) ) {
+				break;
+			}
+			if (text.newToOld[i] != j) {
+				break;
+			}
+			identText += text.newWords[i];
+			i ++;
+			j ++;
 		}
-		if (text.newToOld[i] != j) {
-			break;
-		}
-		identText += text.newWords[i];
-		i ++;
-		j ++;
-	}
 
 // collect consecutive deletions
-	while ( (text.oldToNew[j] == null) && (j < text.oldWords.length) ) {
-		delText += text.oldWords[j];
-		j ++;
-	}
+		while ( (text.oldToNew[j] == null) && (j < text.oldWords.length) ) {
+			delText += text.oldWords[j];
+			j ++;
+		}
 
 // collect consecutive inserts
-	while ( (text.newToOld[i] == null) && (i < text.newWords.length) ) {
-		insText += text.newWords[i];
-		i ++;
-	}
+		while ( (text.newToOld[i] == null) && (i < text.newWords.length) ) {
+			insText += text.newWords[i];
+			i ++;
+		}
 
 // remove leading and trailing similarities betweein delText and ins from highlighting
-	var preText = '';
-	var postText = '';
-	if (wDiffWordDiff) {
-		if ( (delText != '') && (insText != '') ) {
+		var preText = '';
+		var postText = '';
+		if (wDiffWordDiff) {
+			if ( (delText != '') && (insText != '') ) {
 
 // remove leading similarities
-			while ( delText.charAt(0) == insText.charAt(0) && (delText != '') && (insText != '') ) {
-				preText = preText + delText.charAt(0);
-				delText = delText.substr(1);
-				insText = insText.substr(1);
-			}
+				while ( delText.charAt(0) == insText.charAt(0) && (delText != '') && (insText != '') ) {
+					preText = preText + delText.charAt(0);
+					delText = delText.substr(1);
+					insText = insText.substr(1);
+				}
 
 // remove trailing similarities
-			while ( delText.charAt(delText.length - 1) == insText.charAt(insText.length - 1) && (delText != '') && (insText != '') ) {
-				postText = delText.charAt(delText.length - 1) + postText;
-				delText = delText.substr(0, delText.length - 1);
-				insText = insText.substr(0, insText.length - 1);
+				while ( delText.charAt(delText.length - 1) == insText.charAt(insText.length - 1) && (delText != '') && (insText != '') ) {
+					postText = delText.charAt(delText.length - 1) + postText;
+					delText = delText.substr(0, delText.length - 1);
+					insText = insText.substr(0, insText.length - 1);
+				}
 			}
 		}
-	}
 
 // output the identical text, deletions and inserts
-	if (blockText != '') {
-		outText += blockText;
-	}
-	if (identText != '') {
-		outText += identStart + WDiffEscape(identText) + identEnd;
-	}
-	outText += preText;
-	if (delText != '') {
-		delText = wDiffHtmlDeleteStart + WDiffEscape(delText) + wDiffHtmlDeleteEnd;
-		delText = delText.replace(/\n/g, '&para;<br>');
-		outText += delText;
-	}
-	if (insText != '') {
-		insText = wDiffHtmlInsertStart + WDiffEscape(insText) + wDiffHtmlInsertEnd;
-		insText = insText.replace(/\n/g, '&para;<br>');
-		outText += insText;
-	}
-	outText += postText;
 
+// moved from here indicator
+		if (blockText != '') {
+			outText += blockText;
+		}
+
+// identical text
+		if (identText != '') {
+			outText += identStart + WDiffEscape(identText);
+		}
+		outText += preText;
+
+// deleted text
+		if (delText != '') {
+			delText = wDiffHtmlDeleteStart + WDiffEscape(delText) + wDiffHtmlDeleteEnd;
+			delText = delText.replace(/\n/g, '&para;<br>');
+			outText += delText;
+		}
+
+// inserted text
+		if (insText != '') {
+			insText = wDiffHtmlInsertStart + WDiffEscape(insText) + wDiffHtmlInsertEnd;
+			insText = insText.replace(/\n/g, '&para;<br>');
+			outText += insText;
+		}
+		outText += postText;
 	} while (i <= text.newWords.length);
 
 	outText += '\n';
@@ -704,8 +721,8 @@ function WDiffDetectBlocks(text, block) {
 
 // get old text block order
 	if (wDiffShowBlockMoves) {
-		j = 0;
-		i = 0;
+		var j = 0;
+		var i = 0;
 		do {
 
 // detect block boundaries on old text
