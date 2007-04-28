@@ -78,14 +78,14 @@ var wDiffStyleDelete = wDiffStyleDelete || 'font-weight: normal; text-decoration
 var wDiffStyleInsert = wDiffStyleInsert || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #009933;';
 var wDiffStyleMoved  = wDiffStyleMoved  || 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px;';
 var wDiffStyleBlock  = wDiffStyleBlock  || [
-	'background-color: #ffff44;',
+	'background-color: #ffff60;',
 	'background-color: #b0ff90;',
-	'background-color: #ffcc99;',
-	'background-color: #99ffff;',
-	'background-color: #99ccff;',
-	'background-color: #cc99ff;',
-	'background-color: #ff99cc;',
-	'background-color: #ffd040;',
+	'background-color: #ffd880;',
+	'background-color: #a0ffff;',
+	'background-color: #a0c0ff;',
+	'background-color: #d0a0ff;',
+	'background-color: #ffb0d0;',
+	'background-color: #ffd0d0;',
 	'background-color: #d0d0d0;'
 ];
 
