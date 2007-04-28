@@ -79,13 +79,13 @@ var wDiffStyleInsert = wDiffStyleInsert || 'font-weight: normal; text-decoration
 var wDiffStyleMoved  = wDiffStyleMoved  || 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px;';
 var wDiffStyleBlock  = wDiffStyleBlock  || [
 	'background-color: #ffff60;',
-	'background-color: #b0ff90;',
-	'background-color: #ffd880;',
+	'background-color: #c0ff80;',
+	'background-color: #ffd000;',
 	'background-color: #a0ffff;',
-	'background-color: #a0c0ff;',
-	'background-color: #d0a0ff;',
-	'background-color: #ffb0d0;',
-	'background-color: #ffd0d0;',
+	'background-color: #99ccff;',
+	'background-color: #cc99ff;',
+	'background-color: #ff99cc;',
+	'background-color: #ffd0f0;',
 	'background-color: #d0d0d0;'
 ];
 
