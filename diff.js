@@ -558,8 +558,9 @@ function WDiffToHtml(text, block) {
 				for (var n = movedStart; n < movedStart + movedLength; n ++) {
 					str += text.newWords[n];
 				}
+				str = WDiffEscape(str);
 				str = str.replace(/\n/g, '&para;<br>');
-				blockText += wDiffHtmlDeleteStart + WDiffEscape(str) + wDiffHtmlDeleteEnd;
+				blockText += wDiffHtmlDeleteStart + str + wDiffHtmlDeleteEnd;
 			}
 
 // add a placeholder / move direction indicator
