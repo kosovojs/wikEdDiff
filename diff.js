@@ -502,6 +502,16 @@ function WDiffToHtml(text, block) {
 				moved = block.newBlock[blockNumber];
 				if (moved > 0) {
 
+// finish previous block
+					if (movedAsInsertion != null) {
+						if (movedAsInsertion == false) {
+							identStart = wDiffHtmlBlockEnd;
+						}
+						else {
+							identStart = wDiffHtmlInsertEnd;
+						}
+						movedAsInsertion = null;
+					}
 
 // mark block as inserted text
 					if (block.newWords[blockNumber] < wDiffBlockMinLength) {
@@ -517,15 +527,6 @@ function WDiffToHtml(text, block) {
 						identStart = WDiffHtmlCustomize(wDiffHtmlBlockStart, moved - 1);
 						movedAsInsertion = false;
 					}
-				}
-				else if (movedAsInsertion != null) {
-					if (movedAsInsertion == false) {
-						identStart = wDiffHtmlBlockEnd;
-					}
-					else {
-						identStart = wDiffHtmlInsertEnd;
-					}
-					movedAsInsertion = null;
 				}
 
 				if (i >= text.newWords.length) {
