@@ -505,17 +505,17 @@ function WDiffToHtml(text, block) {
 // finish previous block
 					if (movedAsInsertion != null) {
 						if (movedAsInsertion == false) {
-							identStart = wDiffHtmlBlockEnd;
+							identStart += wDiffHtmlBlockEnd;
 						}
 						else {
-							identStart = wDiffHtmlInsertEnd;
+							identStart += wDiffHtmlInsertEnd;
 						}
 						movedAsInsertion = null;
 					}
 
 // mark block as inserted text
 					if (block.newWords[blockNumber] < wDiffBlockMinLength) {
-						identStart = wDiffHtmlInsertStart;
+						identStart += wDiffHtmlInsertStart;
 						movedAsInsertion = true;
 					}
 
@@ -524,7 +524,7 @@ function WDiffToHtml(text, block) {
 						if (moved > wDiffStyleBlock.length) {
 							moved = wDiffStyleBlock.length;
 						}
-						identStart = WDiffHtmlCustomize(wDiffHtmlBlockStart, moved - 1);
+						identStart += WDiffHtmlCustomize(wDiffHtmlBlockStart, moved - 1);
 						movedAsInsertion = false;
 					}
 				}
