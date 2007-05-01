@@ -1086,14 +1086,16 @@ function WDiffShortenOutput(diffText) {
 		if (fragmentStart[i] > 0) {
 			outText += wDiffOmittedLines;
 		}
-		outText += fragment;
+		outText += '<div>' + fragment + '</div>';
 	}
 
 // add trailing omitted line separator
 	if (fragmentEnd[i - 1] < diffText.length) {
 		outText = outText + wDiffOmittedLines;
 	}
-	outText = outText.replace(/^\n+|\n+$/g, '');
+
+// remove leading and trailing empty lines
+	outText = outText.replace(/^(<[^>]+>)\n+|\n+(<[^>]+>)$/g, '$1$2');
 
 // convert to html linebreaks
 	outText = outText.replace(/\n/g, '<br />');
