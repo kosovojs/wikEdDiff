@@ -4,7 +4,7 @@
 /*
 
 Name:    diff.js
-Version: 0.9.3 (April 27, 2007)
+Version: 0.9.3a (April 30, 2007)
 Info:    http://en.wikipedia.org/wiki/User:Cacycle/diff
 Code:    http://en.wikipedia.org/wiki/User:Cacycle/diff.js
 
@@ -899,7 +899,7 @@ function WDiffShortenOutput(diffText) {
 	var regExpHeading = new RegExp('\\n=+.+?=+ *\\n|\\n\\{\\||\\n\\|\\}', 'g');
 	var regExpParagraph = new RegExp('\\n\\n+', 'g');
 	var regExpLine = new RegExp('\\n+', 'g');
-	var regExpBlank = new RegExp('\\s+', 'g');
+	var regExpBlank = new RegExp('(<[^>]+>)*\\s+', 'g');
 
 // determine fragment border positions around diff tags
 	var rangeStart = [];
