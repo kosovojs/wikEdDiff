@@ -1095,7 +1095,7 @@ function WDiffShortenOutput(diffText) {
 	}
 
 // remove leading and trailing empty lines
-	outText = outText.replace(/^(<[^>]+>)\n+|\n+(<[^>]+>)$/g, '$1$2');
+	outText = outText.replace(/^(<div)\n+|\n+(</div)$/g, '$1$2');
 
 // convert to html linebreaks
 	outText = outText.replace(/\n/g, '<br />');
