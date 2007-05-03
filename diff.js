@@ -1,4 +1,4 @@
-/* <pre><nowiki> */
+/* <pre>< nowiki> */
 
 /*
 
@@ -78,7 +78,7 @@ var wDiffStyleInsert = wDiffStyleInsert || 'font-weight: normal; text-decoration
 var wDiffStyleMoved  = wDiffStyleMoved  || 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px;';
 var wDiffStyleBlock  = wDiffStyleBlock  || [
 	'background-color: #ffff80;',
-	'background-color: #ccffff;',
+	'background-color: #c0ffff;',
 	'background-color: #ffd0f0;',
  	'background-color: #ffe080;',
 	'background-color: #aaddff;',
