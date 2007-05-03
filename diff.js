@@ -4,7 +4,7 @@
 /*
 
 Name:    diff.js
-Version: 0.9.3a (April 30, 2007)
+Version: 0.9.3b (May 2, 2007)
 Info:    http://en.wikipedia.org/wiki/User:Cacycle/diff
 Code:    http://en.wikipedia.org/wiki/User:Cacycle/diff.js
 
@@ -89,18 +89,19 @@ var wDiffStyleBlock  = wDiffStyleBlock  || [
 	'background-color: #d0d0d0;'
 ];
 
-// html for change indicators, {number} is replaced by the block number, {block} is replaced by the block style
-var wDiffHtmlMovedRight  = wDiffHtmlMovedRight  || '<input type="button" value="&gt;" style="' + wDiffStyleMoved + ' {block}">';
-var wDiffHtmlMovedLeft   = wDiffHtmlMovedLeft   || '<input type="button" value="&lt;" style="' + wDiffStyleMoved + ' {block}">';
+// html for change indicators, {number} is replaced by the block number
+// {block} is replaced by the block style, class and html comments are important for shortening the output
+var wDiffHtmlMovedRight  = wDiffHtmlMovedRight  || '<input class="wDiffHtmlMovedRight" type="button" value="&gt;" style="' + wDiffStyleMoved + ' {block}"><!--wDiffHtmlMovedRight-->';
+var wDiffHtmlMovedLeft   = wDiffHtmlMovedLeft   || '<input class="wDiffHtmlMovedLeft" type="button" value="&lt;" style="' + wDiffStyleMoved + ' {block}"><!--wDiffHtmlMovedLeft-->';
 
-var wDiffHtmlBlockStart  = wDiffHtmlBlockStart  || '<span style="{block}">';
-var wDiffHtmlBlockEnd    = wDiffHtmlBlockEnd    || '</span>';
+var wDiffHtmlBlockStart  = wDiffHtmlBlockStart  || '<span class="wDiffHtmlBlock" style="{block}">';
+var wDiffHtmlBlockEnd    = wDiffHtmlBlockEnd    || '</span><!--wDiffHtmlBlock-->';
 
-var wDiffHtmlDeleteStart = wDiffHtmlDeleteStart || '<span style="' + wDiffStyleDelete + '">';
-var wDiffHtmlDeleteEnd   = wDiffHtmlDeleteEnd   || '</span>';
+var wDiffHtmlDeleteStart = wDiffHtmlDeleteStart || '<span class="wDiffHtmlDelete" style="' + wDiffStyleDelete + '">';
+var wDiffHtmlDeleteEnd   = wDiffHtmlDeleteEnd   || '</span><!--wDiffHtmlDelete-->';
 
-var wDiffHtmlInsertStart = wDiffHtmlInsertStart || '<span style="' + wDiffStyleInsert + '">';
-var wDiffHtmlInsertEnd   = wDiffHtmlInsertEnd   || '</span>';
+var wDiffHtmlInsertStart = wDiffHtmlInsertStart || '<span class="wDiffHtmlInsert" style="' + wDiffStyleInsert + '">';
+var wDiffHtmlInsertEnd   = wDiffHtmlInsertEnd   || '</span><!--wDiffHtmlInsert-->';
 
 // minimal number of real words for a moved block (0 for always displaying block move indicators)
 var wDiffBlockMinLength = wDiffBlockMinLength || 3;
@@ -466,6 +467,8 @@ function WDiffToHtml(text, block) {
 	var i = 0;
 	var j = 0;
 	var movedAsInsertion;
+
+// cycle through the new text
 	do {
 		var movedIndex = [];
 		var movedBlock = [];
@@ -475,6 +478,17 @@ function WDiffToHtml(text, block) {
 		var delText = '';
 		var insText = '';
 		var identStart = '';
+
+// check if a block ends here and finish previous block
+		if (movedAsInsertion != null) {
+			if (movedAsInsertion == false) {
+				identStart += wDiffHtmlBlockEnd;
+			}
+			else {
+				identStart += wDiffHtmlInsertEnd;
+			}
+			movedAsInsertion = null;
+		}
 
 // detect block boundary
 		if ( (text.newToOld[i] != j) || (blockNumber == 0 ) ) {
@@ -501,17 +515,6 @@ function WDiffToHtml(text, block) {
 // check if a block starts here
 				moved = block.newBlock[blockNumber];
 				if (moved > 0) {
-
-// finish previous block
-					if (movedAsInsertion != null) {
-						if (movedAsInsertion == false) {
-							identStart += wDiffHtmlBlockEnd;
-						}
-						else {
-							identStart += wDiffHtmlInsertEnd;
-						}
-						movedAsInsertion = null;
-					}
 
 // mark block as inserted text
 					if (block.newWords[blockNumber] < wDiffBlockMinLength) {
@@ -871,8 +874,8 @@ function WDiffShortenOutput(diffText) {
 // html <br/> to newlines
 	diffText = diffText.replace(/<br[^>]*>/g, '\n');
 
-// scan for the non-nested diff html tags
-	var regExpDiff = new RegExp('<(span|div|ins|del)\\b[^>]*>(.|\n)*?<\\/\\1\\b[^>]*>|<input\\b[^>]*>', 'g');
+// scan for diff html tags
+	var regExpDiff = new RegExp('<\\w+ class=\\"(\\w+)\\"[^>]*>(.|\\n)*?<!--\\1-->', 'g');
 	var tagStart = [];
 	var tagEnd = [];
 	var i = 0;
@@ -1086,6 +1089,8 @@ function WDiffShortenOutput(diffText) {
 		if (fragmentStart[i] > 0) {
 			outText += wDiffOmittedLines;
 		}
+
+// encapsulate span errors
 		outText += '<div>' + fragment + '</div>';
 	}
 
