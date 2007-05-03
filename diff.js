@@ -78,15 +78,15 @@ var wDiffStyleDelete = wDiffStyleDelete || 'font-weight: normal; text-decoration
 var wDiffStyleInsert = wDiffStyleInsert || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #009933;';
 var wDiffStyleMoved  = wDiffStyleMoved  || 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px;';
 var wDiffStyleBlock  = wDiffStyleBlock  || [
-	'background-color: #ffff60;',
-	'background-color: #c0ff80;',
-	'background-color: #ffd000;',
-	'background-color: #a0ffff;',
-	'background-color: #99ccff;',
-	'background-color: #cc99ff;',
-	'background-color: #ff99cc;',
+	'background-color: #ffff80;',
 	'background-color: #ffd0f0;',
-	'background-color: #d0d0d0;'
+ 	'background-color: #ffe080;',
+	'background-color: #ccffff;',
+	'background-color: #aaddff;',
+	'background-color: #ddaaff;',
+	'background-color: #ffbbbb;',
+	'background-color: #d8ffa0;',
+ 	'background-color: #d0d0d0;'
 ];
 
 // html for change indicators, {number} is replaced by the block number
