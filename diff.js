@@ -3,7 +3,7 @@
 /*
 
 Name:    diff.js
-Version: 0.9.3b (May 2, 2007)
+Version: 0.9.3c (September 1, 2007)
 Info:    http://en.wikipedia.org/wiki/User:Cacycle/diff
 Code:    http://en.wikipedia.org/wiki/User:Cacycle/diff.js
 
@@ -215,8 +215,8 @@ function WDiffString(oldText, newText) {
 function WDiffSplitText(oldText, newText, text) {
 
 // convert strange spaces
-	oldText = oldText.replace(/[\t\v\u00a0\u2028\u2029]+/g, ' ');
-	newText = newText.replace(/[\t\v\u00a0\u2028\u2029]+/g, ' ');
+	oldText = oldText.replace(/[\t\u000b\u00a0\u2028\u2029]+/g, ' ');
+	newText = newText.replace(/[\t\u000b\u00a0\u2028\u2029]+/g, ' ');
 
 // split old text into words
 
