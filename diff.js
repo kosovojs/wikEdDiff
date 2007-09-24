@@ -3,7 +3,7 @@
 /*
 
 Name:    diff.js
-Version: 0.9.3c (September 1, 2007)
+Version: 0.9.4 (September 23, 2007)
 Info:    http://en.wikipedia.org/wiki/User:Cacycle/diff
 Code:    http://en.wikipedia.org/wiki/User:Cacycle/diff.js
 
@@ -16,6 +16,7 @@ The program uses cross-browser code and should work with all modern browsers. It
 * Opera 8.53
 * Internet Explorer 6.0.2900.2180
 * Internet Explorer 7.0.5730.11
+This program is also compatibel with Greasemonkey
 
 An implementation of the word-based algorithm from:
 
@@ -73,10 +74,10 @@ block: an object that holds block move information
 
 
 // css for change indicators
-var wDiffStyleDelete = wDiffStyleDelete || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #990033;';
-var wDiffStyleInsert = wDiffStyleInsert || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #009933;';
-var wDiffStyleMoved  = wDiffStyleMoved  || 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px;';
-var wDiffStyleBlock  = wDiffStyleBlock  || [
+window.wDiffStyleDelete = window.wDiffStyleDelete || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #990033;';
+window.wDiffStyleInsert = window.wDiffStyleInsert || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #009933;';
+window.wDiffStyleMoved  = window.wDiffStyleMoved  || 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px;';
+window.wDiffStyleBlock  = window.wDiffStyleBlock  || [
 	'background-color: #ffff80;',
 	'background-color: #c0ffff;',
 	'background-color: #ffd0f0;',
@@ -90,66 +91,66 @@ var wDiffStyleBlock  = wDiffStyleBlock  || [
 
 // html for change indicators, {number} is replaced by the block number
 // {block} is replaced by the block style, class and html comments are important for shortening the output
-var wDiffHtmlMovedRight  = wDiffHtmlMovedRight  || '<input class="wDiffHtmlMovedRight" type="button" value="&gt;" style="' + wDiffStyleMoved + ' {block}"><!--wDiffHtmlMovedRight-->';
-var wDiffHtmlMovedLeft   = wDiffHtmlMovedLeft   || '<input class="wDiffHtmlMovedLeft" type="button" value="&lt;" style="' + wDiffStyleMoved + ' {block}"><!--wDiffHtmlMovedLeft-->';
+window.wDiffHtmlMovedRight  = window.wDiffHtmlMovedRight  || '<input class="wDiffHtmlMovedRight" type="button" value="&gt;" style="' + wDiffStyleMoved + ' {block}"><!--wDiffHtmlMovedRight-->';
+window.wDiffHtmlMovedLeft   = window.wDiffHtmlMovedLeft   || '<input class="wDiffHtmlMovedLeft" type="button" value="&lt;" style="' + wDiffStyleMoved + ' {block}"><!--wDiffHtmlMovedLeft-->';
 
-var wDiffHtmlBlockStart  = wDiffHtmlBlockStart  || '<span class="wDiffHtmlBlock" style="{block}">';
-var wDiffHtmlBlockEnd    = wDiffHtmlBlockEnd    || '</span><!--wDiffHtmlBlock-->';
+window.wDiffHtmlBlockStart  = window.wDiffHtmlBlockStart  || '<span class="wDiffHtmlBlock" style="{block}">';
+window.wDiffHtmlBlockEnd    = window.wDiffHtmlBlockEnd    || '</span><!--wDiffHtmlBlock-->';
 
-var wDiffHtmlDeleteStart = wDiffHtmlDeleteStart || '<span class="wDiffHtmlDelete" style="' + wDiffStyleDelete + '">';
-var wDiffHtmlDeleteEnd   = wDiffHtmlDeleteEnd   || '</span><!--wDiffHtmlDelete-->';
+window.wDiffHtmlDeleteStart = window.wDiffHtmlDeleteStart || '<span class="wDiffHtmlDelete" style="' + wDiffStyleDelete + '">';
+window.wDiffHtmlDeleteEnd   = window.wDiffHtmlDeleteEnd   || '</span><!--wDiffHtmlDelete-->';
 
-var wDiffHtmlInsertStart = wDiffHtmlInsertStart || '<span class="wDiffHtmlInsert" style="' + wDiffStyleInsert + '">';
-var wDiffHtmlInsertEnd   = wDiffHtmlInsertEnd   || '</span><!--wDiffHtmlInsert-->';
+window.wDiffHtmlInsertStart = window.wDiffHtmlInsertStart || '<span class="wDiffHtmlInsert" style="' + wDiffStyleInsert + '">';
+window.wDiffHtmlInsertEnd   = window.wDiffHtmlInsertEnd   || '</span><!--wDiffHtmlInsert-->';
 
 // minimal number of real words for a moved block (0 for always displaying block move indicators)
-var wDiffBlockMinLength = wDiffBlockMinLength || 3;
+window.wDiffBlockMinLength = window.wDiffBlockMinLength || 3;
 
 // exclude identical sequence starts and endings from change marking
-var wDiffWordDiff = wDiffWordDiff || true;
+window.wDiffWordDiff = window.wDiffWordDiff || true;
 
 // enable recursive diff to resolve problematic sequences
-var wDiffRecursiveDiff = wDiffRecursiveDiff || true;
+window.wDiffRecursiveDiff = window.wDiffRecursiveDiff || true;
 
 // enable block move display
-var wDiffShowBlockMoves = wDiffShowBlockMoves || true;
+window.wDiffShowBlockMoves = window.wDiffShowBlockMoves || true;
 
 // remove unchanged parts from final output
 
 // characters before diff tag to search for previous heading, paragraph, line break, cut characters
-var wDiffHeadingBefore   = wDiffHeadingBefore   || 1500;
-var wDiffParagraphBefore = wDiffParagraphBefore || 1500;
-var wDiffLineBeforeMax   = wDiffLineBeforeMax   || 1000;
-var wDiffLineBeforeMin   = wDiffLineBeforeMin   || 500;
-var wDiffBlankBeforeMax  = wDiffBlankBeforeMax  || 1000;
-var wDiffBlankBeforeMin  = wDiffBlankBeforeMin  || 500;
-var wDiffCharsBefore     = wDiffCharsBefore     || 500;
+window.wDiffHeadingBefore   = window.wDiffHeadingBefore   || 1500;
+window.wDiffParagraphBefore = window.wDiffParagraphBefore || 1500;
+window.wDiffLineBeforeMax   = window.wDiffLineBeforeMax   || 1000;
+window.wDiffLineBeforeMin   = window.wDiffLineBeforeMin   || 500;
+window.wDiffBlankBeforeMax  = window.wDiffBlankBeforeMax  || 1000;
+window.wDiffBlankBeforeMin  = window.wDiffBlankBeforeMin  || 500;
+window.wDiffCharsBefore     = window.wDiffCharsBefore     || 500;
 
 // characters after diff tag to search for next heading, paragraph, line break, or characters
-var wDiffHeadingAfter   = wDiffHeadingAfter   || 1500;
-var wDiffParagraphAfter = wDiffParagraphAfter || 1500;
-var wDiffLineAfterMax   = wDiffLineAfterMax   || 1000;
-var wDiffLineAfterMin   = wDiffLineAfterMin   || 500;
-var wDiffBlankAfterMax  = wDiffBlankAfterMax  || 1000;
-var wDiffBlankAfterMin  = wDiffBlankAfterMin  || 500;
-var wDiffCharsAfter     = wDiffCharsAfter     || 500;
+window.wDiffHeadingAfter   = window.wDiffHeadingAfter   || 1500;
+window.wDiffParagraphAfter = window.wDiffParagraphAfter || 1500;
+window.wDiffLineAfterMax   = window.wDiffLineAfterMax   || 1000;
+window.wDiffLineAfterMin   = window.wDiffLineAfterMin   || 500;
+window.wDiffBlankAfterMax  = window.wDiffBlankAfterMax  || 1000;
+window.wDiffBlankAfterMin  = window.wDiffBlankAfterMin  || 500;
+window.wDiffCharsAfter     = window.wDiffCharsAfter     || 500;
 
 // maximal fragment distance to join close fragments
-var wDiffFragmentJoin = wDiffFragmentJoin || 1000;
-var wDiffOmittedChars = wDiffOmittedChars || '…';
-var wDiffOmittedLines = wDiffOmittedLines || '<hr style="height: 2px; margin: 1em 10%;">';
-var wDiffNoChange     = wDiffNoChange     || '<hr style="height: 2px; margin: 1em 20%;">';
+window.wDiffFragmentJoin = window.wDiffFragmentJoin || 1000;
+window.wDiffOmittedChars = window.wDiffOmittedChars || '…';
+window.wDiffOmittedLines = window.wDiffOmittedLines || '<hr style="height: 2px; margin: 1em 10%;">';
+window.wDiffNoChange     = window.wDiffNoChange     || '<hr style="height: 2px; margin: 1em 20%;">';
 
 // compatibility fix for old name of main function
-var StringDiff = WDiffString;
+window.StringDiff = window.WDiffString;
 
 
 // WDiffString: main program
 // input: oldText, newText, strings containing the texts
 // returns: html diff
 
-function WDiffString(oldText, newText) {
-
+window.WDiffString = function(oldText, newText) {
+	
 // IE / Mac fix
 	oldText = oldText.replace(/(\r\n)/g, '\n');
 	newText = newText.replace(/(\r\n)/g, '\n');
@@ -212,7 +213,7 @@ function WDiffString(oldText, newText) {
 // input: oldText, newText, strings containing the texts
 // changes: text.newWords and text.oldWords, arrays containing the texts in arrays of words
 
-function WDiffSplitText(oldText, newText, text) {
+window.WDiffSplitText = function(oldText, newText, text) {
 
 // convert strange spaces
 	oldText = oldText.replace(/[\t\u000b\u00a0\u2028\u2029]+/g, ' ');
@@ -247,7 +248,7 @@ function WDiffSplitText(oldText, newText, text) {
 // optionally for recursive calls: newStart, newEnd, oldStart, oldEnd, recursionLevel
 // changes: text.newToOld and text.oldToNew, containing the line numbers in the other version
 
-function WDiffText(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
+window.WDiffText = function(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 	symbol = new Object();
 	symbol.newCtr = [];
@@ -458,7 +459,7 @@ function WDiffText(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 //   block data structure
 // returns: outText, a html string
 
-function WDiffToHtml(text, block) {
+window.WDiffToHtml = function(text, block) {
 
 	var outText = text.message;
 
@@ -665,7 +666,7 @@ function WDiffToHtml(text, block) {
 
 // WDiffEscape: replaces html-sensitive characters in output text with character entities
 
-function WDiffEscape(text) {
+window.WDiffEscape = function(text) {
 
 	text = text.replace(/&/g, '&amp;');
 	text = text.replace(/</g, '&lt;');
@@ -678,7 +679,7 @@ function WDiffEscape(text) {
 
 // HtmlCustomize: customize indicator html: replace {number} with the block number, {block} with the block style
 
-function WDiffHtmlCustomize(text, block) {
+window.WDiffHtmlCustomize = function(text, block) {
 
 	text = text.replace(/\{number\}/, block);
 	text = text.replace(/\{block\}/, wDiffStyleBlock[block]);
@@ -689,7 +690,7 @@ function WDiffHtmlCustomize(text, block) {
 
 // HtmlFormat: replaces newlines and multiple spaces in text with html code
 
-function WDiffHtmlFormat(text) {
+window.WDiffHtmlFormat = function(text) {
 
 	text = text.replace(/  /g, ' &nbsp;');
 	text = text.replace(/\n/g, '<br>');
@@ -701,7 +702,7 @@ function WDiffHtmlFormat(text) {
 // WDiffDetectBlocks: detect block borders and moved blocks
 // input: text object, block object
 
-function WDiffDetectBlocks(text, block) {
+window.WDiffDetectBlocks = function(text, block) {
 
 	block.oldStart  = [];
 	block.oldToNew  = [];
@@ -868,7 +869,7 @@ function WDiffDetectBlocks(text, block) {
 // input: the output of WDiffString
 // returns: the text with removed unchanged passages indicated by (...)
 
-function WDiffShortenOutput(diffText) {
+window.WDiffShortenOutput = function(diffText) {
 
 // html <br/> to newlines
 	diffText = diffText.replace(/<br[^>]*>/g, '\n');
