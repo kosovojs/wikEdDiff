@@ -3,7 +3,7 @@
 /*
 
 Name:    diff.js
-Version: 0.9.4 (September 23, 2007)
+Version: 0.9.5 (April 5, 2008)
 Info:    http://en.wikipedia.org/wiki/User:Cacycle/diff
 Code:    http://en.wikipedia.org/wiki/User:Cacycle/diff.js
 
@@ -74,10 +74,10 @@ block: an object that holds block move information
 
 
 // css for change indicators
-window.wDiffStyleDelete = window.wDiffStyleDelete || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #990033;';
-window.wDiffStyleInsert = window.wDiffStyleInsert || 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #009933;';
-window.wDiffStyleMoved  = window.wDiffStyleMoved  || 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px;';
-window.wDiffStyleBlock  = window.wDiffStyleBlock  || [
+if (typeof(wDiffStyleDelete) == 'undefined') { window.wDiffStyleDelete = 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #990033;'; }
+if (typeof(wDiffStyleInsert) == 'undefined') { window.wDiffStyleInsert = 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #009933;'; }
+if (typeof(wDiffStyleMoved)  == 'undefined') { window.wDiffStyleMoved  = 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px;'; }
+if (typeof(wDiffStyleBlock)  == 'undefined') { window.wDiffStyleBlock  = [
 	'background-color: #ffff80;',
 	'background-color: #c0ffff;',
 	'background-color: #ffd0f0;',
@@ -87,59 +87,59 @@ window.wDiffStyleBlock  = window.wDiffStyleBlock  || [
 	'background-color: #ffbbbb;',
 	'background-color: #d8ffa0;',
  	'background-color: #d0d0d0;'
-];
+]; }
 
 // html for change indicators, {number} is replaced by the block number
 // {block} is replaced by the block style, class and html comments are important for shortening the output
-window.wDiffHtmlMovedRight  = window.wDiffHtmlMovedRight  || '<input class="wDiffHtmlMovedRight" type="button" value="&gt;" style="' + wDiffStyleMoved + ' {block}"><!--wDiffHtmlMovedRight-->';
-window.wDiffHtmlMovedLeft   = window.wDiffHtmlMovedLeft   || '<input class="wDiffHtmlMovedLeft" type="button" value="&lt;" style="' + wDiffStyleMoved + ' {block}"><!--wDiffHtmlMovedLeft-->';
+if (typeof(wDiffHtmlMovedRight)  == 'undefined') { window.wDiffHtmlMovedRight  = '<input class="wDiffHtmlMovedRight" type="button" value="&gt;" style="' + wDiffStyleMoved + ' {block}"><!--wDiffHtmlMovedRight-->'; }
+if (typeof(wDiffHtmlMovedLeft)   == 'undefined') { window.wDiffHtmlMovedLeft   = '<input class="wDiffHtmlMovedLeft" type="button" value="&lt;" style="' + wDiffStyleMoved + ' {block}"><!--wDiffHtmlMovedLeft-->'; }
 
-window.wDiffHtmlBlockStart  = window.wDiffHtmlBlockStart  || '<span class="wDiffHtmlBlock" style="{block}">';
-window.wDiffHtmlBlockEnd    = window.wDiffHtmlBlockEnd    || '</span><!--wDiffHtmlBlock-->';
+if (typeof(wDiffHtmlBlockStart)  == 'undefined') { window.wDiffHtmlBlockStart  = '<span class="wDiffHtmlBlock" style="{block}">'; }
+if (typeof(wDiffHtmlBlockEnd)    == 'undefined') { window.wDiffHtmlBlockEnd    = '</span><!--wDiffHtmlBlock-->'; }
 
-window.wDiffHtmlDeleteStart = window.wDiffHtmlDeleteStart || '<span class="wDiffHtmlDelete" style="' + wDiffStyleDelete + '">';
-window.wDiffHtmlDeleteEnd   = window.wDiffHtmlDeleteEnd   || '</span><!--wDiffHtmlDelete-->';
+if (typeof(wDiffHtmlDeleteStart) == 'undefined') { window.wDiffHtmlDeleteStart = '<span class="wDiffHtmlDelete" style="' + wDiffStyleDelete + '">'; }
+if (typeof(wDiffHtmlDeleteEnd)   == 'undefined') { window.wDiffHtmlDeleteEnd   = '</span><!--wDiffHtmlDelete-->'; }
 
-window.wDiffHtmlInsertStart = window.wDiffHtmlInsertStart || '<span class="wDiffHtmlInsert" style="' + wDiffStyleInsert + '">';
-window.wDiffHtmlInsertEnd   = window.wDiffHtmlInsertEnd   || '</span><!--wDiffHtmlInsert-->';
+if (typeof(wDiffHtmlInsertStart) == 'undefined') { window.wDiffHtmlInsertStart = '<span class="wDiffHtmlInsert" style="' + wDiffStyleInsert + '">'; }
+if (typeof(wDiffHtmlInsertEnd)   == 'undefined') { window.wDiffHtmlInsertEnd   = '</span><!--wDiffHtmlInsert-->'; }
 
 // minimal number of real words for a moved block (0 for always displaying block move indicators)
-window.wDiffBlockMinLength = window.wDiffBlockMinLength || 3;
+if (typeof(wDiffBlockMinLength) == 'undefined') { window.wDiffBlockMinLength = 3; }
 
 // exclude identical sequence starts and endings from change marking
-window.wDiffWordDiff = window.wDiffWordDiff || true;
+if (typeof(wDiffWordDiff) == 'undefined') { window.wDiffWordDiff = true; }
 
 // enable recursive diff to resolve problematic sequences
-window.wDiffRecursiveDiff = window.wDiffRecursiveDiff || true;
+if (typeof(wDiffRecursiveDiff) == 'undefined') { window.wDiffRecursiveDiff = true; }
 
 // enable block move display
-window.wDiffShowBlockMoves = window.wDiffShowBlockMoves || true;
+if (typeof(wDiffShowBlockMoves) == 'undefined') { window.wDiffShowBlockMoves = true; }
 
 // remove unchanged parts from final output
 
 // characters before diff tag to search for previous heading, paragraph, line break, cut characters
-window.wDiffHeadingBefore   = window.wDiffHeadingBefore   || 1500;
-window.wDiffParagraphBefore = window.wDiffParagraphBefore || 1500;
-window.wDiffLineBeforeMax   = window.wDiffLineBeforeMax   || 1000;
-window.wDiffLineBeforeMin   = window.wDiffLineBeforeMin   || 500;
-window.wDiffBlankBeforeMax  = window.wDiffBlankBeforeMax  || 1000;
-window.wDiffBlankBeforeMin  = window.wDiffBlankBeforeMin  || 500;
-window.wDiffCharsBefore     = window.wDiffCharsBefore     || 500;
+if (typeof(wDiffHeadingBefore)   == 'undefined') { window.wDiffHeadingBefore   = 1500; }
+if (typeof(wDiffParagraphBefore) == 'undefined') { window.wDiffParagraphBefore = 1500; }
+if (typeof(wDiffLineBeforeMax)   == 'undefined') { window.wDiffLineBeforeMax   = 1000; }
+if (typeof(wDiffLineBeforeMin)   == 'undefined') { window.wDiffLineBeforeMin   =  500; }
+if (typeof(wDiffBlankBeforeMax)  == 'undefined') { window.wDiffBlankBeforeMax  = 1000; }
+if (typeof(wDiffBlankBeforeMin)  == 'undefined') { window.wDiffBlankBeforeMin  =  500; }
+if (typeof(wDiffCharsBefore)     == 'undefined') { window.wDiffCharsBefore     =  500; }
 
 // characters after diff tag to search for next heading, paragraph, line break, or characters
-window.wDiffHeadingAfter   = window.wDiffHeadingAfter   || 1500;
-window.wDiffParagraphAfter = window.wDiffParagraphAfter || 1500;
-window.wDiffLineAfterMax   = window.wDiffLineAfterMax   || 1000;
-window.wDiffLineAfterMin   = window.wDiffLineAfterMin   || 500;
-window.wDiffBlankAfterMax  = window.wDiffBlankAfterMax  || 1000;
-window.wDiffBlankAfterMin  = window.wDiffBlankAfterMin  || 500;
-window.wDiffCharsAfter     = window.wDiffCharsAfter     || 500;
+if (typeof(wDiffHeadingAfter)   == 'undefined') { window.wDiffHeadingAfter   = 1500; }
+if (typeof(wDiffParagraphAfter) == 'undefined') { window.wDiffParagraphAfter = 1500; }
+if (typeof(wDiffLineAfterMax)   == 'undefined') { window.wDiffLineAfterMax   = 1000; }
+if (typeof(wDiffLineAfterMin)   == 'undefined') { window.wDiffLineAfterMin   =  500; }
+if (typeof(wDiffBlankAfterMax)  == 'undefined') { window.wDiffBlankAfterMax  = 1000; }
+if (typeof(wDiffBlankAfterMin)  == 'undefined') { window.wDiffBlankAfterMin  =  500; }
+if (typeof(wDiffCharsAfter)     == 'undefined') { window.wDiffCharsAfter     =  500; }
 
 // maximal fragment distance to join close fragments
-window.wDiffFragmentJoin = window.wDiffFragmentJoin || 1000;
-window.wDiffOmittedChars = window.wDiffOmittedChars || '…';
-window.wDiffOmittedLines = window.wDiffOmittedLines || '<hr style="height: 2px; margin: 1em 10%;">';
-window.wDiffNoChange     = window.wDiffNoChange     || '<hr style="height: 2px; margin: 1em 20%;">';
+if (typeof(wDiffFragmentJoin)  == 'undefined') { window.wDiffFragmentJoin = 1000; }
+if (typeof(wDiffOmittedChars)  == 'undefined') { window.wDiffOmittedChars = '…'; }
+if (typeof(wDiffOmittedLines)  == 'undefined') { window.wDiffOmittedLines = '<hr style="height: 2px; margin: 1em 10%;">'; }
+if (typeof(wDiffNoChange)      == 'undefined') { window.wDiffNoChange     = '<hr style="height: 2px; margin: 1em 20%;">'; }
 
 // compatibility fix for old name of main function
 window.StringDiff = window.WDiffString;
@@ -150,7 +150,7 @@ window.StringDiff = window.WDiffString;
 // returns: html diff
 
 window.WDiffString = function(oldText, newText) {
-	
+
 // IE / Mac fix
 	oldText = oldText.replace(/(\r\n)/g, '\n');
 	newText = newText.replace(/(\r\n)/g, '\n');
