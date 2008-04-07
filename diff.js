@@ -3,7 +3,7 @@
 /*
 
 Name:    diff.js
-Version: 0.9.5 (April 5, 2008)
+Version: 0.9.5a (April 6, 2008)
 Info:    http://en.wikipedia.org/wiki/User:Cacycle/diff
 Code:    http://en.wikipedia.org/wiki/User:Cacycle/diff.js
 
@@ -74,19 +74,19 @@ block: an object that holds block move information
 
 
 // css for change indicators
-if (typeof(wDiffStyleDelete) == 'undefined') { window.wDiffStyleDelete = 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #990033;'; }
-if (typeof(wDiffStyleInsert) == 'undefined') { window.wDiffStyleInsert = 'font-weight: normal; text-decoration: none; color: #ffffff; background-color: #009933;'; }
-if (typeof(wDiffStyleMoved)  == 'undefined') { window.wDiffStyleMoved  = 'font-weight: bold; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px;'; }
+if (typeof(wDiffStyleDelete) == 'undefined') { window.wDiffStyleDelete = 'font-weight: normal; text-decoration: none; color: #fff; background-color: #990033;'; }
+if (typeof(wDiffStyleInsert) == 'undefined') { window.wDiffStyleInsert = 'font-weight: normal; text-decoration: none; color: #fff; background-color: #009933;'; }
+if (typeof(wDiffStyleMoved)  == 'undefined') { window.wDiffStyleMoved  = 'font-weight: bold;  color: #000; vertical-align: text-bottom; font-size: xx-small; padding: 0; border: solid 1px;'; }
 if (typeof(wDiffStyleBlock)  == 'undefined') { window.wDiffStyleBlock  = [
-	'background-color: #ffff80;',
-	'background-color: #c0ffff;',
-	'background-color: #ffd0f0;',
- 	'background-color: #ffe080;',
-	'background-color: #aaddff;',
-	'background-color: #ddaaff;',
-	'background-color: #ffbbbb;',
-	'background-color: #d8ffa0;',
- 	'background-color: #d0d0d0;'
+	'color: #000; background-color: #ffff80;',
+	'color: #000; background-color: #c0ffff;',
+	'color: #000; background-color: #ffd0f0;',
+ 	'color: #000; background-color: #ffe080;',
+	'color: #000; background-color: #aaddff;',
+	'color: #000; background-color: #ddaaff;',
+	'color: #000; background-color: #ffbbbb;',
+	'color: #000; background-color: #d8ffa0;',
+ 	'color: #000; background-color: #d0d0d0;'
 ]; }
 
 // html for change indicators, {number} is replaced by the block number
