@@ -81,12 +81,12 @@ if (typeof(wDiffStyleBlock)  == 'undefined') { window.wDiffStyleBlock  = [
 	'color: #000; background-color: #ffff80;',
 	'color: #000; background-color: #c0ffff;',
 	'color: #000; background-color: #ffd0f0;',
- 	'color: #000; background-color: #ffe080;',
+	'color: #000; background-color: #ffe080;',
 	'color: #000; background-color: #aaddff;',
 	'color: #000; background-color: #ddaaff;',
 	'color: #000; background-color: #ffbbbb;',
 	'color: #000; background-color: #d8ffa0;',
- 	'color: #000; background-color: #d0d0d0;'
+	'color: #000; background-color: #d0d0d0;'
 ]; }
 
 // html for change indicators, {number} is replaced by the block number
