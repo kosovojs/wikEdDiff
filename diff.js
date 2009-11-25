@@ -3,7 +3,7 @@
 /*
 
 Name:    diff.js
-Version: 0.9.5a (April 6, 2008)
+Version: 0.9.6 (November 25, 2009)
 Info:    http://en.wikipedia.org/wiki/User:Cacycle/diff
 Code:    http://en.wikipedia.org/wiki/User:Cacycle/diff.js
 
@@ -38,20 +38,22 @@ Usage: var htmlText = WDiffString(oldText, newText);
 
 This code has been released into the public domain.
 
-Datastructures:
+Datastructures (abbreviations from publication):
 
 text: an object that holds all text related datastructures
 	.newWords: consecutive words of the new text (N)
 	.oldWords: consecutive words of the old text (O)
-	.newToOld: array of corresponding word number in old text (NA)
-	.oldToNew: array of corresponding word number in new text (OA)
+	.newToOld: array pointing to corresponding word number in old text (NA)
+	.oldToNew: array pointing to corresponding word number in new text (OA)
 	.message:  output message for testing purposes
 
-symbol['word']: symbol table for passes 1 - 3, holds words as a hash
-	.newCtr:  new word occurences counter (NC)
-	.oldCtr:  old word occurences counter (OC)
-	.toNew:   table last old word number
-	.toOld:   last new word number (OLNA)
+symbol table:
+	symbols[word]: associative array (object) of detected words for passes 1 - 3, points to symbol[i]
+	symbol[i]: array of objects that hold word counters and pointers:
+		.newCtr:  new word occurences counter (NC)
+		.oldCtr:  old word occurences counter (OC)
+		.toNew:   first word occurrence in new text, points to text.newWords[i]
+		.toOld:   last word occurrence in old text, points to text.oldWords[i]
 
 block: an object that holds block move information
 	blocks indexed after new text:
@@ -152,8 +154,8 @@ window.StringDiff = window.WDiffString;
 window.WDiffString = function(oldText, newText) {
 
 // IE / Mac fix
-	oldText = oldText.replace(/(\r\n)/g, '\n');
-	newText = newText.replace(/(\r\n)/g, '\n');
+	oldText = oldText.replace(/\r\n?/g, '\n');
+	newText = newText.replace(/\r\n?/g, '\n');
 
 	var text = {};
 	text.newWords = [];
@@ -244,68 +246,88 @@ window.WDiffSplitText = function(oldText, newText, text) {
 
 
 // WDiffText: calculate diff information
-// input: text.newWords and text.oldWords, arrays containing the texts in arrays of words
+// input: text.newWords and text.oldWords, arrays containing the texts as arrays of words
 // optionally for recursive calls: newStart, newEnd, oldStart, oldEnd, recursionLevel
-// changes: text.newToOld and text.oldToNew, containing the line numbers in the other version
+// changes: text.newToOld and text.oldToNew, arrays pointing to corresponding words
 
 window.WDiffText = function(text, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
-	symbol = new Object();
-	symbol.newCtr = [];
-	symbol.oldCtr = [];
-	symbol.toNew = [];
-	symbol.toOld = [];
+	var symbol = [];
+	var symbols = {};
 
 // set defaults
-	newStart = newStart || 0;
-	newEnd = newEnd || text.newWords.length;
-	oldStart = oldStart || 0;
-	oldEnd = oldEnd || text.oldWords.length;
-	recursionLevel = recursionLevel || 0;
+	if (typeof(newStart) == 'undefined') { newStart = 0; }
+	if (typeof(newEnd) == 'undefined') { newEnd = text.newWords.length; }
+	if (typeof(oldStart) == 'undefined') { oldStart = 0; }
+	if (typeof(oldEnd) == 'undefined') { oldEnd = text.oldWords.length; }
+	if (typeof(recursionLevel) == 'undefined') { recursionLevel = 0; }
 
 // limit recursion depth
 	if (recursionLevel > 10) {
 		return;
 	}
 
-// pass 1: parse new text into symbol table s
-
-	var word;
+//
+// pass 1: Parse new text into symbol table
+//
 	for (var i = newStart; i < newEnd; i ++) {
-		word = text.newWords[i];
+		var word = text.newWords[i];
 
-// add new entry to symbol table
-		if ( symbol[word] == null) {
-			symbol[word] = { newCtr: 0, oldCtr: 0, toNew: null, toOld: null };
+// preserve the native method
+		if (word.indexOf('hasOwnProperty') == 0) {
+			word = word.replace(/^(hasOwnProperty_*)$/, '$1_');
 		}
 
-// increment symbol table word counter for new text
-		symbol[word].newCtr ++;
+// add new entry to symbol table
+		if (symbols.hasOwnProperty(word) == false) {
+			var last = symbol.length;
+			symbols[word] = last;
+			symbol[last] = { newCtr: 1, oldCtr: 0, toNew: i, toOld: null };
+		}
 
-// add last word number in new text
-		symbol[word].toNew = i;
+// or update existing entry
+		else {
+
+// increment word counter for new text
+			var hashToArray = symbols[word];
+			symbol[hashToArray].newCtr ++;
+		}
 	}
 
+//
 // pass 2: parse old text into symbol table
+//
+	for (var i = oldStart; i < oldEnd; i ++) {
+		var word = text.oldWords[i];
 
-	for (var j = oldStart; j < oldEnd; j ++) {
-		word = text.oldWords[j];
-
-// add new entry to symbol table
-		if ( symbol[word] == null) {
-			symbol[word] = { newCtr: 0, oldCtr: 0, toNew: null, toOld: null };
+// preserve the native method
+		if (word.indexOf('hasOwnProperty') == 0) {
+			word = word.replace(/^(hasOwnProperty_*)$/, '$1_');
 		}
 
-// increment symbol table word counter for old text
-		symbol[word].oldCtr ++;
+// add new entry to symbol table
+		if (symbols.hasOwnProperty(word) == false) {
+			var last = symbol.length;
+			symbols[word] = last;
+			symbol[last] = { newCtr: 0, oldCtr: 1, toNew: null, toOld: i };
+		}
 
-// add last word number in old text
-		symbol[word].toOld = j;
+// or update existing entry
+		else {
+
+// increment word counter for old text
+			var hashToArray = symbols[word];
+			symbol[hashToArray].oldCtr ++;
+
+// add word number for old text
+			symbol[hashToArray].toOld = i;
+		}
 	}
 
+//
 // pass 3: connect unique words
-
-	for (var i in symbol) {
+//
+	for (var i = 0; i < symbol.length; i ++) {
 
 // find words in the symbol table that occur only once in both versions
 		if ( (symbol[i].newCtr == 1) && (symbol[i].oldCtr == 1) ) {
@@ -313,7 +335,7 @@ window.WDiffText = function(text, newStart, newEnd, oldStart, oldEnd, recursionL
 			var toOld = symbol[i].toOld;
 
 // do not use spaces as unique markers
-			if ( ! /\s/.test( text.newWords[toNew] ) ) {
+			if (/^\s+$/.test(text.newWords[toNew]) == false) {
 
 // connect from new to old and from old to new
 				text.newToOld[toNew] = toOld;
@@ -322,19 +344,20 @@ window.WDiffText = function(text, newStart, newEnd, oldStart, oldEnd, recursionL
 		}
 	}
 
+//
 // pass 4: connect adjacent identical words downwards
-
+//
 	for (var i = newStart; i < newEnd - 1; i ++) {
 
 // find already connected pairs
 		if (text.newToOld[i] != null) {
-			j = text.newToOld[i];
+			var j = text.newToOld[i];
 
 // check if the following words are not yet connected
 			if ( (text.newToOld[i + 1] == null) && (text.oldToNew[j + 1] == null) ) {
 
-// if the following words are the same connect them
-				if ( text.newWords[i + 1] == text.oldWords[j + 1] ) {
+// connect if the following words are the same
+				if (text.newWords[i + 1] == text.oldWords[j + 1]) {
 					text.newToOld[i + 1] = j + 1;
 					text.oldToNew[j + 1] = i + 1;
 				}
@@ -342,18 +365,19 @@ window.WDiffText = function(text, newStart, newEnd, oldStart, oldEnd, recursionL
 		}
 	}
 
+//
 // pass 5: connect adjacent identical words upwards
-
+//
 	for (var i = newEnd - 1; i > newStart; i --) {
 
 // find already connected pairs
 		if (text.newToOld[i] != null) {
-			j = text.newToOld[i];
+			var j = text.newToOld[i];
 
 // check if the preceeding words are not yet connected
 			if ( (text.newToOld[i - 1] == null) && (text.oldToNew[j - 1] == null) ) {
 
-// if the preceeding words are the same connect them
+// connect if the preceeding words are the same
 				if ( text.newWords[i - 1] == text.oldWords[j - 1] ) {
 					text.newToOld[i - 1] = j - 1;
 					text.oldToNew[j - 1] = i - 1;
@@ -362,11 +386,12 @@ window.WDiffText = function(text, newStart, newEnd, oldStart, oldEnd, recursionL
 		}
 	}
 
-// recursively diff still unresolved regions downwards
-
-	if (wDiffRecursiveDiff) {
-		i = newStart;
-		j = oldStart;
+//
+// "pass" 6: recursively diff still unresolved regions downwards
+//
+	if (wDiffRecursiveDiff == true) {
+		var i = newStart;
+		var j = oldStart;
 		while (i < newEnd) {
 			if (text.newToOld[i - 1] != null) {
 				j = text.newToOld[i - 1] + 1;
@@ -406,11 +431,12 @@ window.WDiffText = function(text, newStart, newEnd, oldStart, oldEnd, recursionL
 		}
 	}
 
-// recursively diff still unresolved regions upwards
-
-	if (wDiffRecursiveDiff) {
-		i = newEnd - 1;
-		j = oldEnd - 1;
+//
+// "pass" 7: recursively diff still unresolved regions upwards
+//
+	if (wDiffRecursiveDiff == true) {
+		var i = newEnd - 1;
+		var j = oldEnd - 1;
 		while (i >= newStart) {
 			if (text.newToOld[i + 1] != null) {
 				j = text.newToOld[i + 1] - 1;
@@ -425,12 +451,18 @@ window.WDiffText = function(text, newStart, newEnd, oldStart, oldEnd, recursionL
 				while ( (text.newToOld[iStart - 1] == null) && (iStart >= newStart) ) {
 					iStart --;
 				}
+				if (iStart < 0) {
+					iStart = 0;
+				}
 				var iLength = iEnd - iStart;
 
 				var jStart = j;
 				var jEnd = j + 1;
 				while ( (text.oldToNew[jStart - 1] == null) && (jStart >= oldStart) ) {
 					jStart --;
+				}
+				if (jStart < 0) {
+					jStart = 0;
 				}
 				var jLength = jEnd - jStart;
 
@@ -455,7 +487,7 @@ window.WDiffText = function(text, newStart, newEnd, oldStart, oldEnd, recursionL
 
 // WDiffToHtml: process diff data into formatted html text
 // input: text.newWords and text.oldWords, arrays containing the texts in arrays of words
-//   text.newToOld and text.oldToNew, containing the line numbers in the other version
+//   text.newToOld and text.oldToNew, arrays pointing to corresponding words
 //   block data structure
 // returns: outText, a html string
 
@@ -1108,5 +1140,4 @@ window.WDiffShortenOutput = function(diffText) {
 	return(outText);
 }
 
-
-// <pre><nowiki>
+// </nowiki></pre>
