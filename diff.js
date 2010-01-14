@@ -3,7 +3,7 @@
 /*
 
 Name:    diff.js
-Version: 0.9.6 (November 25, 2009)
+Version: 0.9.7 (January 14, 2010)
 Info:    http://en.wikipedia.org/wiki/User:Cacycle/diff
 Code:    http://en.wikipedia.org/wiki/User:Cacycle/diff.js
 
@@ -208,7 +208,7 @@ window.WDiffString = function(oldText, newText) {
 	outText = outText.replace(/> ( *)</g, '>&nbsp;$1<');
 
 	return(outText);
-}
+};
 
 
 // WDiffSplitText: split new and old text into words
@@ -242,7 +242,7 @@ window.WDiffSplitText = function(oldText, newText, text) {
 	} while (result != null);
 
 	return;
-}
+};
 
 
 // WDiffText: calculate diff information
@@ -482,7 +482,7 @@ window.WDiffText = function(text, newStart, newEnd, oldStart, oldEnd, recursionL
 		}
 	}
 	return;
-}
+};
 
 
 // WDiffToHtml: process diff data into formatted html text
@@ -693,7 +693,7 @@ window.WDiffToHtml = function(text, block) {
 	outText = WDiffHtmlFormat(outText);
 
 	return(outText);
-}
+};
 
 
 // WDiffEscape: replaces html-sensitive characters in output text with character entities
@@ -706,7 +706,7 @@ window.WDiffEscape = function(text) {
 	text = text.replace(/\"/g, '&quot;');
 
 	return(text);
-}
+};
 
 
 // HtmlCustomize: customize indicator html: replace {number} with the block number, {block} with the block style
@@ -717,18 +717,18 @@ window.WDiffHtmlCustomize = function(text, block) {
 	text = text.replace(/\{block\}/, wDiffStyleBlock[block]);
 
 	return(text);
-}
+};
 
 
 // HtmlFormat: replaces newlines and multiple spaces in text with html code
 
 window.WDiffHtmlFormat = function(text) {
 
-	text = text.replace(/  /g, ' &nbsp;');
+	text = text.replace(/ {2}/g, ' &nbsp;');
 	text = text.replace(/\n/g, '<br>');
 
 	return(text);
-}
+};
 
 
 // WDiffDetectBlocks: detect block borders and moved blocks
@@ -894,7 +894,7 @@ window.WDiffDetectBlocks = function(text, block) {
 		}
 	}
 	return;
-}
+};
 
 
 // WDiffShortenOutput: remove unchanged parts from final output
@@ -1138,6 +1138,6 @@ window.WDiffShortenOutput = function(diffText) {
 	outText = outText.replace(/\n/g, '<br />');
 
 	return(outText);
-}
+};
 
 // </nowiki></pre>
