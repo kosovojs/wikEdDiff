@@ -2,13 +2,15 @@
 
 /*
 
-Name:    diff.js
-Version: 0.9.7 (January 14, 2010)
+Name:    wDiff.js
+Version: 0.9.8 (March 20, 2010)
 Info:    http://en.wikipedia.org/wiki/User:Cacycle/diff
 Code:    http://en.wikipedia.org/wiki/User:Cacycle/diff.js
 
 JavaScript diff algorithm by [[en:User:Cacycle]] (http://en.wikipedia.org/wiki/User_talk:Cacycle).
 Outputs html/css-formatted new text with highlighted deletions, inserts, and block moves.
+For newline highlighting the following style rules have to be added to the document:
+	.wDiffParagraph:before { content: "¶"; };
 
 The program uses cross-browser code and should work with all modern browsers. It has been tested with:
 * Mozilla Firefox 1.5.0.1
@@ -595,7 +597,7 @@ window.WDiffToHtml = function(text, block) {
 					str += text.newWords[n];
 				}
 				str = WDiffEscape(str);
-				str = str.replace(/\n/g, '&para;<br>');
+				str = str.replace(/\n/g, '<span class="wDiffParagraph"></span><br>');
 				blockText += wDiffHtmlDeleteStart + str + wDiffHtmlDeleteEnd;
 			}
 
@@ -676,14 +678,14 @@ window.WDiffToHtml = function(text, block) {
 // deleted text
 		if (delText != '') {
 			delText = wDiffHtmlDeleteStart + WDiffEscape(delText) + wDiffHtmlDeleteEnd;
-			delText = delText.replace(/\n/g, '&para;<br>');
+			delText = delText.replace(/\n/g, '<span class="wDiffParagraph"></span><br>');
 			outText += delText;
 		}
 
 // inserted text
 		if (insText != '') {
 			insText = wDiffHtmlInsertStart + WDiffEscape(insText) + wDiffHtmlInsertEnd;
-			insText = insText.replace(/\n/g, '&para;<br>');
+			insText = insText.replace(/\n/g, '<span class="wDiffParagraph"></span><br>');
 			outText += insText;
 		}
 		outText += postText;
