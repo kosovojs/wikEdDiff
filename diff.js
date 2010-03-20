@@ -640,7 +640,7 @@ window.WDiffToHtml = function(text, block) {
 			i ++;
 		}
 
-// remove leading and trailing similarities betweein delText and ins from highlighting
+// remove leading and trailing similarities between delText and ins from highlighting
 		var preText = '';
 		var postText = '';
 		if (wDiffWordDiff) {
