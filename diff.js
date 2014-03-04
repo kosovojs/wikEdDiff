@@ -1,4 +1,4 @@
-// <source lang="JavaScript">
+// <syntaxhighlight lang="JavaScript">
 
 /*
 
@@ -1142,4 +1142,4 @@ window.WDiffShortenOutput = function(diffText) {
 	return(outText);
 };
 
-// </source>
+// </syntaxhighlight>
