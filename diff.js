@@ -1,7 +1,7 @@
 // <syntaxhighlight lang="JavaScript">
 
 // @name        wDiff
-// @version     1.0.4
+// @version     1.0.5
 // @date        August 26, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
@@ -1887,7 +1887,7 @@ wDiff.AssembleDiff = function(text, blocks, groups) {
 			}
 
 			// moved block too small, make it a deletion at its original position
-			if ( (groups[movedGroup].words < wDiff.blockMinLength) || (wDiff.showBlockMoves == false) ) {
+			if ( (groups[movedGroup].maxWords < wDiff.blockMinLength) || (wDiff.showBlockMoves == false) ) {
 				mark = wDiff.htmlDeleteStart + wDiff.HtmlEscape(movedText) + wDiff.htmlDeleteEnd;
 			}
 
@@ -1993,7 +1993,7 @@ wDiff.HtmlFormat = function(text) {
 
 	text.diff = text.diff.replace(/<\/(\w+)><!--wDiff(Delete|Insert)--><\1\b[^>]*\bclass="wDiff\2"[^>]*>/g, '');
 	text.diff = text.diff.replace(/\t/g, wDiff.htmlTab);
-	text.diff = wDiff.htmlContainerStart + text.diff + wDiff.htmlContainerEnd;
+	text.diff = wDiff.htmlContainerStart + wDiff.htmlFragmentStart + text.diff + wDiff.htmlFragmentEnd + wDiff.htmlContainerEnd;
 	return;
 };
 
@@ -2012,9 +2012,11 @@ wDiff.ShortenOutput = function(html) {
 	}
 
 	// remove container by non-regExp replace
-	diff = diff.replace(wDiff.htmlContainerStart, '');
-	diff = diff.replace(wDiff.htmlContainerEnd, '')
-
+	html = html.replace(wDiff.htmlContainerStart, '');
+	html = html.replace(wDiff.htmlFragmentStart, '');
+	html = html.replace(wDiff.htmlFragmentEnd, '');
+	html = html.replace(wDiff.htmlContainerEnd, '')
+	
 	// scan for diff html tags
 	var regExpDiff = /<\w+\b[^>]*\bclass="wDiff(MarkLeft|MarkRight|BlockLeft|BlockRight|Delete|Insert)"[^>]*>(.|\n)*?<!--wDiff\1-->/g;
 	var tagStart = [];
@@ -2303,9 +2305,9 @@ wDiff.DebugBlocks = function(blocks) {
 //
 
 wDiff.DebugGroups = function(groups) {
-	var dump = '\ni \tblSta \tblEnd \tmWord \twords \tchars \tfixed \oldNm \tmoved \tmFrom \tcolor \tdiff\n';
+	var dump = '\ni \tblSta \tblEnd \tmWord \twords \tchars \tfixed \oldNm \tmFrom \tcolor \tmoved \tdiff\n';
 	for (var i = 0; i < groups.length; i ++) {
-		dump += i + ' \t' + groups[i].blockStart + ' \t' + groups[i].blockEnd + ' \t' + groups[i].maxWords + ' \t' + groups[i].words + ' \t' + groups[i].chars + ' \t' + groups[i].fixed + ' \t' + groups[i].oldNumber + ' \t' + groups[i].moved.toString() + ' \t' + groups[i].movedFrom + ' \t' + groups[i].color + ' \t' + wDiff.DebugShortenString(groups[i].diff) + '\n';
+		dump += i + ' \t' + groups[i].blockStart + ' \t' + groups[i].blockEnd + ' \t' + groups[i].maxWords + ' \t' + groups[i].words + ' \t' + groups[i].chars + ' \t' + groups[i].fixed + ' \t' + groups[i].oldNumber + ' \t' + groups[i].movedFrom + ' \t' + groups[i].color + ' \t' + groups[i].moved.toString() + ' \t' + wDiff.DebugShortenString(groups[i].diff) + '\n';
 	}
 	return dump;
 };
