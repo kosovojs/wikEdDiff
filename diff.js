@@ -1,7 +1,7 @@
 // <syntaxhighlight lang="JavaScript">
 
 // @name        wDiff
-// @version     1.0.2
+// @version     1.0.3
 // @date        August 26, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
@@ -250,7 +250,12 @@ wDiff.Init = function() {
 
 	// shortcut to wikEd.Debug()
 	if (typeof WED != 'function') {
-		window.WED = console.log;
+		if (typeof console == 'object') {
+			window.WED = console.log;
+		}
+		else {
+			window.WED = alert;
+		}
 	}
 
 	// add styles to head
