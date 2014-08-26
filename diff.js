@@ -1,7 +1,7 @@
 // <syntaxhighlight lang="JavaScript">
 
 // @name        wDiff
-// @version     1.0.3
+// @version     1.0.4
 // @date        August 26, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
@@ -1679,6 +1679,16 @@ wDiff.DetectBlocks = function(text, blocks, groups) {
 				groups[nextLargerGroup].moved.push(movedGroup);
 				groups[movedGroup].movedFrom = nextLargerGroup;
 			}
+		}
+	}
+
+	// cycle through groups, sort blocks moved from here by old number
+	for (var group = 0; group < groups.length; group ++) {
+		var moved = groups[group].moved;
+		if (moved != null) {
+			moved.sort(function(a, b) {
+				return groups[a].oldNumber - groups[b].oldNumber;
+			});
 		}
 	}
 
