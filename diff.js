@@ -1,8 +1,8 @@
 // <syntaxhighlight lang="JavaScript">
 
 // @name        wDiff
-// @version     1.0.5
-// @date        August 26, 2014
+// @version     1.0.6
+// @date        August 27, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
 // @source      https://en.wikipedia.org/wiki/User:Cacycle/diff.js
@@ -232,8 +232,13 @@ if (typeof wDiff.blankAfterMax  == 'undefined') { wDiff.blankAfterMax  = 1000; }
 if (typeof wDiff.blankAfterMin  == 'undefined') { wDiff.blankAfterMin  =  500; }
 if (typeof wDiff.charsAfter     == 'undefined') { wDiff.charsAfter     =  500; }
 
+// lines before and after diff tag to search for previous heading, paragraph, line break, cut characters
+if (typeof wDiff.linesBeforeMax == 'undefined') { wDiff.linesBeforeMax = 10; }
+if (typeof wDiff.linesAfterMax  == 'undefined') { wDiff.linesAfterMax  = 10; }
+
 // maximal fragment distance to join close fragments
-if (typeof wDiff.fragmentJoin  == 'undefined') { wDiff.fragmentJoin = 1000; }
+if (typeof wDiff.fragmentJoinLines  == 'undefined') { wDiff.fragmentJoinLines = 10; }
+if (typeof wDiff.fragmentJoinChars  == 'undefined') { wDiff.fragmentJoinChars = 1000; }
 
 
 //
@@ -2055,14 +2060,34 @@ wDiff.ShortenOutput = function(html) {
 	var rangeStartType = [];
 	var rangeEndType = [];
 
+	// get line break positions
+	var lineBreaks = [];
+	var pos = 0;
+	do {
+		lineBreaks.push(pos);
+		pos = html.indexOf('\n', pos + 1);
+	}	while (pos != -1);
+	lineBreaks.push(html.length);
+	
 	// cycle through diff tag start positions
 	for (var i = 0; i < tagStart.length; i ++) {
 		var regExpMatch;
 
+		// maximal lines to search before diff tag
+		var rangeStartMin = 0;
+		for (var j = 0; j < lineBreaks.length - 1; j ++) {
+			if (tagStart[i] < lineBreaks[j + 1]) {
+				if (j >= wDiff.linesBeforeMax) {
+					rangeStartMin = lineBreaks[j - wDiff.linesBeforeMax];
+				}
+				break;
+			}
+		}
+
 		// find last heading before diff tag
 		var lastPos = tagStart[i] - wDiff.headingBefore;
-		if (lastPos < 0) {
-			lastPos = 0;
+		if (lastPos < rangeStartMin) {
+			lastPos = rangeStartMin;
 		}
 		regExpHeading.lastIndex = lastPos;
 		while ( (regExpMatch = regExpHeading.exec(html)) != null ) {
@@ -2076,8 +2101,8 @@ wDiff.ShortenOutput = function(html) {
 		// find last paragraph before diff tag
 		if (rangeStart[i] == null) {
 			lastPos = tagStart[i] - wDiff.paragraphBefore;
-			if (lastPos < 0) {
-				lastPos = 0;
+			if (lastPos < rangeStartMin) {
+				lastPos = rangeStartMin;
 			}
 			regExpParagraph.lastIndex = lastPos;
 			while ( (regExpMatch = regExpParagraph.exec(html)) != null) {
@@ -2092,8 +2117,8 @@ wDiff.ShortenOutput = function(html) {
 		// find last line break before diff tag
 		if (rangeStart[i] == null) {
 			lastPos = tagStart[i] - wDiff.lineBeforeMax;
-			if (lastPos < 0) {
-				lastPos = 0;
+			if (lastPos < rangeStartMin) {
+				lastPos = rangeStartMin;
 			}
 			regExpLine.lastIndex = lastPos;
 			while ( (regExpMatch = regExpLine.exec(html)) != null ) {
@@ -2108,8 +2133,8 @@ wDiff.ShortenOutput = function(html) {
 		// find last blank before diff tag
 		if (rangeStart[i] == null) {
 			lastPos = tagStart[i] - wDiff.blankBeforeMax;
-			if (lastPos < 0) {
-				lastPos = 0;
+			if (lastPos < rangeStartMin) {
+				lastPos = rangeStartMin;
 			}
 			regExpBlank.lastIndex = lastPos;
 			while ( (regExpMatch = regExpBlank.exec(html)) != null ) {
@@ -2123,17 +2148,34 @@ wDiff.ShortenOutput = function(html) {
 
 		// fixed number of chars before diff tag
 		if (rangeStart[i] == null) {
-			rangeStart[i] = tagStart[i] - wDiff.charsBefore;
-			rangeStartType[i] = 'chars';
-			if (rangeStart[i] < 0) {
-				rangeStart[i] = 0;
+			if (rangeStart[i] > rangeStartMin) {
+				rangeStart[i] = tagStart[i] - wDiff.charsBefore;
+				rangeStartType[i] = 'chars';
 			}
+		}
+
+		// fixed number of lines before diff tag
+		if (rangeStart[i] == null) {
+			rangeStart[i] = rangeStartMin;
+			rangeStartType[i] = 'lines';
+		}
+
+		// maximal lines to search after diff tag
+		var rangeEndMax = html.length;
+		var pos = tagEnd[i];
+		for (var j = 0; j < wDiff.linesAfterMax; j ++) {
+			pos = html.indexOf('\n', pos + 1);
+			if (pos == -1) {
+				rangeEndMax = html.length;
+				break;
+			}
+			rangeEndMax = pos;
 		}
 
 		// find first heading after diff tag
 		regExpHeading.lastIndex = tagEnd[i];
 		if ( (regExpMatch = regExpHeading.exec(html)) != null ) {
-			if (regExpMatch.index < tagEnd[i] + wDiff.headingAfter) {
+			if ( (regExpMatch.index < tagEnd[i] + wDiff.headingAfter) && (regExpMatch.index < rangeEndMax) ) {
 				rangeEnd[i] = regExpMatch.index + regExpMatch[0].length;
 				rangeEndType[i] = 'heading';
 			}
@@ -2143,7 +2185,7 @@ wDiff.ShortenOutput = function(html) {
 		if (rangeEnd[i] == null) {
 			regExpParagraph.lastIndex = tagEnd[i];
 			if ( (regExpMatch = regExpParagraph.exec(html)) != null ) {
-				if (regExpMatch.index < tagEnd[i] + wDiff.paragraphAfter) {
+				if ( (regExpMatch.index < tagEnd[i] + wDiff.paragraphAfter) && (regExpMatch.index < rangeEndMax) ) {
 					rangeEnd[i] = regExpMatch.index;
 					rangeEndType[i] = 'paragraph';
 				}
@@ -2154,18 +2196,19 @@ wDiff.ShortenOutput = function(html) {
 		if (rangeEnd[i] == null) {
 			regExpLine.lastIndex = tagEnd[i] + wDiff.lineAfterMin;
 			if ( (regExpMatch = regExpLine.exec(html)) != null ) {
-				if (regExpMatch.index < tagEnd[i] + wDiff.lineAfterMax) {
+				if ( (regExpMatch.index < tagEnd[i] + wDiff.lineAfterMax) && (regExpMatch.index < rangeEndMax) ) {
 					rangeEnd[i] = regExpMatch.index;
 					rangeEndType[i] = 'break';
 				}
 			}
 		}
 
+
 		// find blank after diff tag
 		if (rangeEnd[i] == null) {
 			regExpBlank.lastIndex = tagEnd[i] + wDiff.blankAfterMin;
 			if ( (regExpMatch = regExpBlank.exec(html)) != null ) {
-				if (regExpMatch.index < tagEnd[i] + wDiff.blankAfterMax) {
+				if ( (regExpMatch.index < tagEnd[i] + wDiff.blankAfterMax) && (regExpMatch.index < rangeEndMax) ) {
 					rangeEnd[i] = regExpMatch.index;
 					rangeEndType[i] = 'blank';
 				}
@@ -2174,11 +2217,16 @@ wDiff.ShortenOutput = function(html) {
 
 		// fixed number of chars after diff tag
 		if (rangeEnd[i] == null) {
-			rangeEnd[i] = tagEnd[i] + wDiff.charsAfter;
-			if (rangeEnd[i] > html.length) {
-				rangeEnd[i] = html.length;
+			if (rangeEnd[i] < rangeEndMax) {
+				rangeEnd[i] = tagEnd[i] + wDiff.charsAfter;
 				rangeEndType[i] = 'chars';
 			}
+		}
+		
+		// fixed number of lines after diff tag
+		if (rangeEnd[i] == null) {
+			rangeEnd[i] = rangeEndMax;
+			rangeEndType[i] = 'lines';
 		}
 	}
 
@@ -2193,7 +2241,11 @@ wDiff.ShortenOutput = function(html) {
 	fragmentEndType[0] = rangeEndType[0];
 	var j = 1;
 	for (var i = 1; i < rangeStart.length; i ++) {
-		if (rangeStart[i] > fragmentEnd[j - 1] + wDiff.fragmentJoin) {
+		
+		// get lines between fragments
+		var join = html.substring(fragmentEnd[j - 1], rangeStart[i]);
+		var lines = (join.match(/\n/g) || []).length;
+		if ( (rangeStart[i] > fragmentEnd[j - 1] + wDiff.fragmentJoinChars) || (lines > wDiff.fragmentJoinLines) ) {
 			fragmentStart[j] = rangeStart[i];
 			fragmentEnd[j] = rangeEnd[i];
 			fragmentStartType[j] = rangeStartType[i];
@@ -2211,7 +2263,7 @@ wDiff.ShortenOutput = function(html) {
 
 		// get text fragment
 		var fragment = html.substring(fragmentStart[i], fragmentEnd[i]);
-		var fragment = fragment.replace(/^\n+|\n+$/g, '');
+		fragment = fragment.replace(/^\n+|\n+$/g, '');
 
 		// add inline marks for omitted chars and words
 		if (fragmentStart[i] > 0) {
