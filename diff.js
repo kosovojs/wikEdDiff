@@ -1,7 +1,7 @@
 // <syntaxhighlight lang="JavaScript">
 
 // @name        wDiff
-// @version     1.0.6
+// @version     1.0.6a
 // @date        August 27, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
@@ -2243,8 +2243,12 @@ wDiff.ShortenOutput = function(html) {
 	for (var i = 1; i < rangeStart.length; i ++) {
 		
 		// get lines between fragments
-		var join = html.substring(fragmentEnd[j - 1], rangeStart[i]);
-		var lines = (join.match(/\n/g) || []).length;
+		var lines = 0;
+		if (fragmentEnd[j - 1] < rangeStart[i]) {
+			var join = html.substring(fragmentEnd[j - 1], rangeStart[i]);
+			lines = (join.match(/\n/g) || []).length;
+		}
+
 		if ( (rangeStart[i] > fragmentEnd[j - 1] + wDiff.fragmentJoinChars) || (lines > wDiff.fragmentJoinLines) ) {
 			fragmentStart[j] = rangeStart[i];
 			fragmentEnd[j] = rangeEnd[i];
