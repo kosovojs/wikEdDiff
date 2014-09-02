@@ -191,7 +191,6 @@ if (wDiff.stylesheet === undefined) {
 	'.wDiffFragment { white-space: pre-wrap; background: #fcfcfc; border: #bbb solid; border-width: 1px 1px 1px 0.5em; border-radius: 0.5em; font-family: inherit; font-size: 88%; line-height: 1.6; box-shadow: 2px 2px 2px #ddd; padding: 1em; margin: 0; }' +
 	'.wDiffNoChange { white-space: pre-wrap; background: #f0f0f0; border: #bbb solid; border-width: 1px 1px 1px 0.5em; border-radius: 0.5em; font-family: inherit; font-size: 88%; line-height: 1.6; box-shadow: 2px 2px 2px #ddd; padding: 0.5em; margin: 1em 0; }' +
 	'.wDiffSeparator { margin-bottom: 1em; }' +
-	'.wDiffSeparator { }' +
 	'.wDiffBlock { background-color: #ddd; }' +
 	'.wDiffBlock0 { background-color: #ffff60; }' +
 	'.wDiffBlock1 { background-color: #c0ff60; }' +
