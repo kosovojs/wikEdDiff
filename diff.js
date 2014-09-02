@@ -2,8 +2,8 @@
 
 // ==UserScript==
 // @name        wDiff
-// @version     1.0.7
-// @date        September 01, 2014
+// @version     1.0.8
+// @date        September 02, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
 // @source      https://en.wikipedia.org/wiki/User:Cacycle/diff.js
@@ -102,90 +102,6 @@ var wDiff; if (wDiff === undefined) { wDiff = {}; }
 var WED;
 
 //
-// css for core diff
-//
-
-if (wDiff.styleContainer === undefined) { wDiff.styleContainer = ''; }
-if (wDiff.StyleDelete === undefined) { wDiff.styleDelete = 'font-weight: normal; text-decoration: none; color: #fff; background-color: #c33; border-radius: 0.25em; padding: 0.2em 1px;'; }
-if (wDiff.styleInsert === undefined) { wDiff.styleInsert = 'font-weight: normal; text-decoration: none; color: #fff; background-color: #07e; border-radius: 0.25em; padding: 0.2em 1px;'; }
-if (wDiff.styleBlockLeft  === undefined) { wDiff.styleBlockLeft = 'background-color: #d0d0d0; border-radius: 0.25em; padding: 0.25em 1px; margin: 0 1px;'; }
-if (wDiff.styleBlockRight === undefined) { wDiff.styleBlockRight = 'background-color: #d0d0d0; border-radius: 0.25em; padding: 0.25em 1px; margin: 0 1px;'; }
-if (wDiff.styleBlockColor === undefined) { wDiff.styleBlockColor  = [
-	'background-color: #ffff60;',
-	'background-color: #c0ff60;',
-	'background-color: #ffd8ff;',
-	'background-color: #a0ffff;',
-	'background-color: #ffe840;',
-	'background-color: #bbccff;',
-	'background-color: #ffaaff;',
-	'background-color: #ffbbbb;',
-	'background-color: #a0e8a0;'
-]; }
-if (wDiff.styleMarkLeft === undefined) { wDiff.styleMarkLeft = 'color: #d0d0d0; background-color: #c33; border-radius: 0.25em; padding: 0.2em 0.2em; margin: 0 1px;'; }
-if (wDiff.styleMarkRight === undefined) { wDiff.styleMarkRight = 'color: #d0d0d0; background-color: #c33; border-radius: 0.25em; padding: 0.2em 0.2em; margin: 0 1px;'; }
-if (wDiff.styleMarkColor === undefined) { wDiff.styleMarkColor = [
-	'color: #ffff60;',
-	'color: #c0ff60;',
-	'color: #ffd8ff;',
-	'color: #a0ffff;',
-	'color: #ffd840;',
-	'color: #bbccff;',
-	'color: #ff99ff;',
-	'color: #ff9999;',
-	'color: #90d090;'
-]; }
-if (wDiff.styleNewline === undefined) { wDiff.styleNewline = ''; }
-if (wDiff.styleTab === undefined) { wDiff.styleTab = ''; }
-if (wDiff.stylesheet === undefined) { wDiff.stylesheet = '.wDiffTab:before { content: "→"; color: #bbb; font-size: smaller; } .wDiffNewline:before { content: "¶"; color: #ccc; padding: 0 0.2em 0 1px; } .wDiffMarkRight:before { content: "▶"; } .wDiffMarkLeft:before { content: "◀"; }'; }
-
-//
-// css for shorten output
-//
-
-if (wDiff.styleFragment === undefined) { wDiff.styleFragment = 'white-space: pre-wrap; background: #fcfcfc; border: #bbb solid; border-width: 1px 1px 1px 0.5em; border-radius: 0.5em; font-family: inherit; font-size: 88%; line-height: 1.6; box-shadow: 2px 2px 2px #ddd; padding: 1em; margin: 0;'; }
-if (wDiff.styleNoChange === undefined) { wDiff.styleNoChange = 'white-space: pre-wrap; background: #f0f0f0; border: #bbb solid; border-width: 1px 1px 1px 0.5em; border-radius: 0.5em; font-family: inherit; font-size: 88%; line-height: 1.6; box-shadow: 2px 2px 2px #ddd; padding: 0.5em; margin: 1em 0;'; }
-if (wDiff.styleSeparator === undefined) { wDiff.styleSeparator = 'margin-bottom: 1em;'; }
-if (wDiff.styleOmittedChars === undefined) { wDiff.styleOmittedChars = ''; }
-
-//
-// html for core diff,
-//
-
-// {block} and {mark} are replaced by block number color style, {title} is replaced by title attribute (popup)
-// class plus html comment are required indicators for wDiff.ShortenOutput()
-if (wDiff.htmlContainerStart === undefined) { wDiff.htmlContainerStart = '<div class="wDiffContainer" style="' + wDiff.styleContainer + '">'; }
-if (wDiff.htmlContainerEnd   === undefined) { wDiff.htmlContainerEnd   = '</div>'; }
-
-if (wDiff.htmlDeleteStart === undefined) { wDiff.htmlDeleteStart = '<span class="wDiffDelete" style="' + wDiff.styleDelete + '" title="−">'; }
-if (wDiff.htmlDeleteEnd   === undefined) { wDiff.htmlDeleteEnd   = '</span><!--wDiffDelete-->'; }
-
-if (wDiff.htmlInsertStart === undefined) { wDiff.htmlInsertStart = '<span class="wDiffInsert" style="' + wDiff.styleInsert + '" title="+">'; }
-if (wDiff.htmlInsertEnd   === undefined) { wDiff.htmlInsertEnd   = '</span><!--wDiffInsert-->'; }
-
-if (wDiff.htmlBlockLeftStart === undefined) { wDiff.htmlBlockLeftStart = '<span class="wDiffBlockLeft" style="' + wDiff.styleBlockLeft + ' {block}" title="▶ ▢">'; }
-if (wDiff.htmlBlockLeftEnd   === undefined) { wDiff.htmlBlockLeftEnd   = '</span><!--wDiffBlockLeft-->'; }
-
-if (wDiff.htmlBlockRightStart === undefined) { wDiff.htmlBlockRightStart = '<span class="wDiffBlockRight" style="' + wDiff.styleBlockRight + ' {block}" title="▭ ◀">'; }
-if (wDiff.htmlBlockRightEnd   === undefined) { wDiff.htmlBlockRightEnd   = '</span><!--wDiffBlockRight-->'; }
-
-if (wDiff.htmlMarkRight === undefined) { wDiff.htmlMarkRight = '<span class="wDiffMarkRight" style="' + wDiff.styleMarkRight + ' {mark}"{title}></span><!--wDiffMarkRight-->'; }
-if (wDiff.htmlMarkLeft  === undefined) { wDiff.htmlMarkLeft  = '<span class="wDiffMarkLeft" style="' + wDiff.styleMarkLeft + ' {mark}"{title}></span><!--wDiffMarkLeft-->'; }
-
-if (wDiff.htmlNewline === undefined) { wDiff.htmlNewline = '<span class="wDiffNewline" style="' + wDiff.styleNewline + '"></span>\n'; }
-if (wDiff.htmlTab === undefined) { wDiff.htmlTab = '<span class="wDiffTab" style="' + wDiff.styleTab + '">\t</span>'; }
-
-//
-// html for shorten output
-//
-
-if (wDiff.htmlFragmentStart === undefined) { wDiff.htmlFragmentStart = '<pre class="wDiffFragment" style="' + wDiff.styleFragment + '">'; }
-if (wDiff.htmlFragmentEnd   === undefined) { wDiff.htmlFragmentEnd   = '</pre>'; }
-
-if (wDiff.htmlNoChange === undefined) { wDiff.htmlNoChange = '<pre class="wDiffFragment" style="' + wDiff.styleNoChange + '" title="="></pre>'; }
-if (wDiff.htmlSeparator === undefined) { wDiff.htmlSeparator = '<div class="wDiffStyleSeparator" style="' + wDiff.styleSeparator + '"></div>'; }
-if (wDiff.htmlOmittedChars === undefined) { wDiff.htmlOmittedChars = '<span class="wDiffOmittedChars" style="' + wDiff.styleOmittedChars + '">…</span>'; }
-
-//
 // core diff settings
 //
 
@@ -200,6 +116,9 @@ if (wDiff.charDiff === undefined) { wDiff.charDiff = true; }
 
 // enable recursive diff to resolve problematic sequences
 if (wDiff.recursiveDiff === undefined) { wDiff.recursiveDiff = true; }
+
+// display blocks in different colors
+if (wDiff.coloredBlocks === undefined) { wDiff.coloredBlocks = false; }
 
 // UniCode letter support for regexps, from http://xregexp.com/addons/unicode/unicode-base.js v1.0.0
 if (wDiff.letters === undefined) { wDiff.letters = 'a-zA-Z0-9' + '00AA00B500BA00C0-00D600D8-00F600F8-02C102C6-02D102E0-02E402EC02EE0370-037403760377037A-037D03860388-038A038C038E-03A103A3-03F503F7-0481048A-05270531-055605590561-058705D0-05EA05F0-05F20620-064A066E066F0671-06D306D506E506E606EE06EF06FA-06FC06FF07100712-072F074D-07A507B107CA-07EA07F407F507FA0800-0815081A082408280840-085808A008A2-08AC0904-0939093D09500958-09610971-09770979-097F0985-098C098F09900993-09A809AA-09B009B209B6-09B909BD09CE09DC09DD09DF-09E109F009F10A05-0A0A0A0F0A100A13-0A280A2A-0A300A320A330A350A360A380A390A59-0A5C0A5E0A72-0A740A85-0A8D0A8F-0A910A93-0AA80AAA-0AB00AB20AB30AB5-0AB90ABD0AD00AE00AE10B05-0B0C0B0F0B100B13-0B280B2A-0B300B320B330B35-0B390B3D0B5C0B5D0B5F-0B610B710B830B85-0B8A0B8E-0B900B92-0B950B990B9A0B9C0B9E0B9F0BA30BA40BA8-0BAA0BAE-0BB90BD00C05-0C0C0C0E-0C100C12-0C280C2A-0C330C35-0C390C3D0C580C590C600C610C85-0C8C0C8E-0C900C92-0CA80CAA-0CB30CB5-0CB90CBD0CDE0CE00CE10CF10CF20D05-0D0C0D0E-0D100D12-0D3A0D3D0D4E0D600D610D7A-0D7F0D85-0D960D9A-0DB10DB3-0DBB0DBD0DC0-0DC60E01-0E300E320E330E40-0E460E810E820E840E870E880E8A0E8D0E94-0E970E99-0E9F0EA1-0EA30EA50EA70EAA0EAB0EAD-0EB00EB20EB30EBD0EC0-0EC40EC60EDC-0EDF0F000F40-0F470F49-0F6C0F88-0F8C1000-102A103F1050-1055105A-105D106110651066106E-10701075-1081108E10A0-10C510C710CD10D0-10FA10FC-1248124A-124D1250-12561258125A-125D1260-1288128A-128D1290-12B012B2-12B512B8-12BE12C012C2-12C512C8-12D612D8-13101312-13151318-135A1380-138F13A0-13F41401-166C166F-167F1681-169A16A0-16EA1700-170C170E-17111720-17311740-17511760-176C176E-17701780-17B317D717DC1820-18771880-18A818AA18B0-18F51900-191C1950-196D1970-19741980-19AB19C1-19C71A00-1A161A20-1A541AA71B05-1B331B45-1B4B1B83-1BA01BAE1BAF1BBA-1BE51C00-1C231C4D-1C4F1C5A-1C7D1CE9-1CEC1CEE-1CF11CF51CF61D00-1DBF1E00-1F151F18-1F1D1F20-1F451F48-1F4D1F50-1F571F591F5B1F5D1F5F-1F7D1F80-1FB41FB6-1FBC1FBE1FC2-1FC41FC6-1FCC1FD0-1FD31FD6-1FDB1FE0-1FEC1FF2-1FF41FF6-1FFC2071207F2090-209C21022107210A-211321152119-211D212421262128212A-212D212F-2139213C-213F2145-2149214E218321842C00-2C2E2C30-2C5E2C60-2CE42CEB-2CEE2CF22CF32D00-2D252D272D2D2D30-2D672D6F2D80-2D962DA0-2DA62DA8-2DAE2DB0-2DB62DB8-2DBE2DC0-2DC62DC8-2DCE2DD0-2DD62DD8-2DDE2E2F300530063031-3035303B303C3041-3096309D-309F30A1-30FA30FC-30FF3105-312D3131-318E31A0-31BA31F0-31FF3400-4DB54E00-9FCCA000-A48CA4D0-A4FDA500-A60CA610-A61FA62AA62BA640-A66EA67F-A697A6A0-A6E5A717-A71FA722-A788A78B-A78EA790-A793A7A0-A7AAA7F8-A801A803-A805A807-A80AA80C-A822A840-A873A882-A8B3A8F2-A8F7A8FBA90A-A925A930-A946A960-A97CA984-A9B2A9CFAA00-AA28AA40-AA42AA44-AA4BAA60-AA76AA7AAA80-AAAFAAB1AAB5AAB6AAB9-AABDAAC0AAC2AADB-AADDAAE0-AAEAAAF2-AAF4AB01-AB06AB09-AB0EAB11-AB16AB20-AB26AB28-AB2EABC0-ABE2AC00-D7A3D7B0-D7C6D7CB-D7FBF900-FA6DFA70-FAD9FB00-FB06FB13-FB17FB1DFB1F-FB28FB2A-FB36FB38-FB3CFB3EFB40FB41FB43FB44FB46-FBB1FBD3-FD3DFD50-FD8FFD92-FDC7FDF0-FDFBFE70-FE74FE76-FEFCFF21-FF3AFF41-FF5AFF66-FFBEFFC2-FFC7FFCA-FFCFFFD2-FFD7FFDA-FFDC'.replace(/(\w{4})/g, '\\u$1'); }
@@ -222,7 +141,6 @@ if (wDiff.regExpBubbleClosing === undefined) { wDiff.regExpBubbleClosing = /^[\s
 
 // regExp for counting words
 if (wDiff.regExpWordCount === undefined) { wDiff.regExpWordCount = new RegExp('(^|[^' + wDiff.letters + '])[' + wDiff.letters + '][' + wDiff.letters + '_\'’]*', 'g'); }
-
 
 //
 // shorten output settings
@@ -254,6 +172,204 @@ if (wDiff.linesAfterMax  === undefined) { wDiff.linesAfterMax  = 10; }
 if (wDiff.fragmentJoinLines  === undefined) { wDiff.fragmentJoinLines = 10; }
 if (wDiff.fragmentJoinChars  === undefined) { wDiff.fragmentJoinChars = 1000; }
 
+//
+// css classes
+//
+
+if (wDiff.stylesheet === undefined) {
+	wDiff.stylesheet =
+	'.wDiffTab:before { content: "→"; color: #bbb; font-size: smaller; }' +
+	'.wDiffNewline:before { content: "¶"; color: #ccc; padding: 0 0.2em 0 1px; }' +
+	'.wDiffMarkRight:before { content: "▶"; }' +
+	'.wDiffMarkLeft:before  { content: "◀"; }' +
+	'.wDiffDelete { font-weight: normal; text-decoration: none; color: #fff; background-color: #c33; border-radius: 0.25em; padding: 0.2em 1px; }' +
+	'.wDiffInsert { font-weight: normal; text-decoration: none; color: #fff; background-color: #07e; border-radius: 0.25em; padding: 0.2em 1px; }' +
+	'.wDiffBlockLeft  { background-color: #ddd; border-radius: 0.25em; padding: 0.25em 1px; margin: 0 1px; }' +
+	'.wDiffBlockRight { background-color: #ddd; border-radius: 0.25em; padding: 0.25em 1px; margin: 0 1px; }' +
+	'.wDiffMarkLeft  { color: #ddd; background-color: #c33; border-radius: 0.25em; padding: 0.2em 0.2em; margin: 0 1px; }' +
+	'.wDiffMarkRight { color: #ddd; background-color: #c33; border-radius: 0.25em; padding: 0.2em 0.2em; margin: 0 1px; }' +
+	'.wDiffFragment { white-space: pre-wrap; background: #fcfcfc; border: #bbb solid; border-width: 1px 1px 1px 0.5em; border-radius: 0.5em; font-family: inherit; font-size: 88%; line-height: 1.6; box-shadow: 2px 2px 2px #ddd; padding: 1em; margin: 0; }' +
+	'.wDiffNoChange { white-space: pre-wrap; background: #f0f0f0; border: #bbb solid; border-width: 1px 1px 1px 0.5em; border-radius: 0.5em; font-family: inherit; font-size: 88%; line-height: 1.6; box-shadow: 2px 2px 2px #ddd; padding: 0.5em; margin: 1em 0; }' +
+	'.wDiffSeparator { margin-bottom: 1em; }' +
+	'.wDiffSeparator { }' +
+	'.wDiffBlock { background-color: #ddd; }' +
+	'.wDiffBlock0 { background-color: #ffff60; }' +
+	'.wDiffBlock1 { background-color: #c0ff60; }' +
+	'.wDiffBlock2 { background-color: #ffd8ff; }' +
+	'.wDiffBlock3 { background-color: #a0ffff; }' +
+	'.wDiffBlock4 { background-color: #ffe840; }' +
+	'.wDiffBlock5 { background-color: #bbccff; }' +
+	'.wDiffBlock6 { background-color: #ffaaff; }' +
+	'.wDiffBlock7 { background-color: #ffbbbb; }' +
+	'.wDiffBlock8 { background-color: #a0e8a0; }' +
+	'.wDiffMark { color: #ddd; }' +
+	'.wDiffMark0 { color: #ffff60; }' +
+	'.wDiffMark1 { color: #c0ff60; }' +
+	'.wDiffMark2 { color: #ffd8ff; }' +
+	'.wDiffMark3 { color: #a0ffff; }' +
+	'.wDiffMark4 { color: #ffd840; }' +
+	'.wDiffMark5 { color: #bbccff; }' +
+	'.wDiffMark6 { color: #ff99ff; }' +
+	'.wDiffMark7 { color: #ff9999; }' +
+	'.wDiffMark8 { color: #90d090; }' +
+	'.wDiffBlockHighlight { background-color: #333; color: #fff; }' +
+	'.wDiffMarkHighlight  { background-color: #333; color: #fff; }';
+}
+
+//
+// css styles
+//
+
+if (wDiff.styleContainer === undefined) { wDiff.styleContainer = ''; }
+if (wDiff.StyleDelete === undefined) { wDiff.styleDelete = ''; }
+if (wDiff.styleInsert === undefined) { wDiff.styleInsert = ''; }
+if (wDiff.styleBlockLeft  === undefined) { wDiff.styleBlockLeft = ''; }
+if (wDiff.styleBlockRight === undefined) { wDiff.styleBlockRight = ''; }
+if (wDiff.styleBlockHighlight === undefined) { wDiff.styleBlockHighlight = ''; }
+if (wDiff.styleBlockColor === undefined) { wDiff.styleBlockColor  = []; }
+if (wDiff.styleMarkLeft === undefined) { wDiff.styleMarkLeft = ''; }
+if (wDiff.styleMarkRight === undefined) { wDiff.styleMarkRight = ''; }
+if (wDiff.styleMarkColor === undefined) { wDiff.styleMarkColor = []; }
+if (wDiff.styleNewline === undefined) { wDiff.styleNewline = ''; }
+if (wDiff.styleTab === undefined) { wDiff.styleTab = ''; }
+if (wDiff.styleFragment === undefined) { wDiff.styleFragment = ''; }
+if (wDiff.styleNoChange === undefined) { wDiff.styleNoChange = ''; }
+if (wDiff.styleSeparator === undefined) { wDiff.styleSeparator = ''; }
+if (wDiff.styleOmittedChars === undefined) { wDiff.styleOmittedChars = ''; }
+
+//
+// html for core diff
+//
+
+// dynamic replacements: {block}: block number style, {mark}: mark number style, {class}: class number, {number}: block number, {title}: title attribute (popup)
+// class plus html comment are required indicators for wDiff.ShortenOutput()
+if (wDiff.blockEvent === undefined) {	wDiff.blockEvent = ' onmouseover="wDiff.BlockHandler(null, this);"'; }
+
+if (wDiff.htmlContainerStart === undefined) { wDiff.htmlContainerStart = '<div class="wDiffContainer" style="' + wDiff.styleContainer + '">'; }
+if (wDiff.htmlContainerEnd   === undefined) { wDiff.htmlContainerEnd   = '</div>'; }
+
+if (wDiff.htmlDeleteStart === undefined) { wDiff.htmlDeleteStart = '<span class="wDiffDelete" style="' + wDiff.styleDelete + '" title="−">'; }
+if (wDiff.htmlDeleteEnd   === undefined) { wDiff.htmlDeleteEnd   = '</span><!--wDiffDelete-->'; }
+
+if (wDiff.htmlInsertStart === undefined) { wDiff.htmlInsertStart = '<span class="wDiffInsert" style="' + wDiff.styleInsert + '" title="+">'; }
+if (wDiff.htmlInsertEnd   === undefined) { wDiff.htmlInsertEnd   = '</span><!--wDiffInsert-->'; }
+
+if (wDiff.htmlBlockLeftStart === undefined) { wDiff.htmlBlockLeftStart = '<span class="wDiffBlockLeft wDiffBlock{class}" style="' + wDiff.styleBlockLeft + '{block}" title="▶ ▢" id="wDiffBlock{number}"' + wDiff.blockEvent + '>'; }
+if (wDiff.htmlBlockLeftEnd   === undefined) { wDiff.htmlBlockLeftEnd   = '</span><!--wDiffBlockLeft-->'; }
+
+if (wDiff.htmlBlockRightStart === undefined) { wDiff.htmlBlockRightStart = '<span class="wDiffBlockRight wDiffBlock{class}" style="' + wDiff.styleBlockRight + '{block}" title="▭ ◀" id="wDiffBlock{number}"' + wDiff.blockEvent + '>'; }
+if (wDiff.htmlBlockRightEnd   === undefined) { wDiff.htmlBlockRightEnd   = '</span><!--wDiffBlockRight-->'; }
+
+if (wDiff.htmlMarkRight === undefined) { wDiff.htmlMarkRight = '<span class="wDiffMarkRight wDiffMark{class}" style="' + wDiff.styleMarkRight + '{mark}"{title} id="wDiffMark{number}"' + wDiff.blockEvent + '></span><!--wDiffMarkRight-->'; }
+if (wDiff.htmlMarkLeft  === undefined) { wDiff.htmlMarkLeft  = '<span class="wDiffMarkLeft wDiffMark{class}" style="' + wDiff.styleMarkLeft + '{mark}"{title} id="wDiffMark{number}"' + wDiff.blockEvent + '></span><!--wDiffMarkLeft-->'; }
+
+if (wDiff.htmlNewline === undefined) { wDiff.htmlNewline = '<span class="wDiffNewline" style="' + wDiff.styleNewline + '"></span>\n'; }
+if (wDiff.htmlTab === undefined) { wDiff.htmlTab = '<span class="wDiffTab" style="' + wDiff.styleTab + '">\t</span>'; }
+
+//
+// html for shorten output
+//
+
+if (wDiff.htmlFragmentStart === undefined) { wDiff.htmlFragmentStart = '<pre class="wDiffFragment" style="' + wDiff.styleFragment + '">'; }
+if (wDiff.htmlFragmentEnd   === undefined) { wDiff.htmlFragmentEnd   = '</pre>'; }
+
+if (wDiff.htmlNoChange === undefined) { wDiff.htmlNoChange = '<pre class="wDiffFragment" style="' + wDiff.styleNoChange + '" title="="></pre>'; }
+if (wDiff.htmlSeparator === undefined) { wDiff.htmlSeparator = '<div class="wDiffStyleSeparator" style="' + wDiff.styleSeparator + '"></div>'; }
+if (wDiff.htmlOmittedChars === undefined) { wDiff.htmlOmittedChars = '<span class="wDiffOmittedChars" style="' + wDiff.styleOmittedChars + '">…</span>'; }
+
+
+//
+// javascript handler for output code
+//
+
+// wDiff.BlockHandler: event handler for block and mark elements
+if (wDiff.BlockHandler === undefined) {	wDiff.BlockHandler = function (event, element) {
+
+	// get event data
+	var type;
+	if (event !== null) {
+		element = event.currentTarget;
+		type = event.type;
+		event.stopPropagation();
+	}
+
+	// get mark/block elements
+	var number = element.id.replace(/\D/g, '');
+	var block = document.getElementById('wDiffBlock' + number);
+	var mark = document.getElementById('wDiffMark' + number);
+	switch (type) {
+
+		// highlight corresponding mark/block pairs
+		case undefined:
+		case 'mouseover':
+			if (element.addEventListener !== undefined) {
+				element.addEventListener('mouseout', wDiff.BlockHandler, false);
+				element.addEventListener('click', wDiff.BlockHandler, false);
+			}
+			else if (element.attachEvent !== undefined) {
+				element.attachEvent('onmouseout', wDiff.BlockHandler);
+				element.attachEvent('onclick', wDiff.BlockHandler);
+			}
+			else {
+				return;
+			}
+			block.className += ' wDiffBlockHighlight';
+			mark.className += ' wDiffMarkHighlight';
+			break;
+
+		// remove mark/block highlighting
+		case 'mouseout':
+			var highlighted = document.getElementsByClassName('wDiffBlockHighlight');
+			for (var i = 0; i < highlighted.length; i ++) {
+				highlighted[i].className = highlighted[i].className.replace(/ wDiffBlockHighlight/g, '');
+			}
+			var highlighted = document.getElementsByClassName('wDiffMarkHighlight');
+			for (var i = 0; i < highlighted.length; i ++) {
+				highlighted[i].className = highlighted[i].className.replace(/ wDiffMarkHighlight/g, '');
+			}
+			break;
+
+		// scroll to corresponding mark/block element
+		case 'click':
+
+			// remove element click handler
+			if (element.removeEventListener !== undefined) {
+				element.removeEventListener('mouseout', wDiff.BlockHandler, false);
+			}
+			else {
+				element.detachEvent('onmouseout', wDiff.BlockHandler);
+			}
+
+			// get corresponding element
+			var corrElement;
+			if (element == block) {
+				corrElement = mark;
+			}
+			else {
+				corrElement = block;
+			}
+
+			// get offsetTop
+			var corrElementPos = 0;
+			var node = corrElement;
+			do {
+				corrElementPos += node.offsetTop;
+			} while ( (node = node.offsetParent) !== null );
+
+			// scroll element under mouse cursor
+			var top = window.pageYOffset;
+			var cursor = event.pageY;
+			var line = parseInt(window.getComputedStyle(corrElement).getPropertyValue('line-height'));
+			window.scroll(0, corrElementPos + top - cursor + line / 2);
+			break;
+	}
+	return;
+}; }
+
+//
+// start of diff code
+//
+
 
 // wDiff.Init: initialize wDiff
 //   called from: on code load
@@ -279,6 +395,11 @@ wDiff.Init = function () {
 	// add styles to head
 	wDiff.AddStyleSheet(wDiff.stylesheet);
 
+	// add block handler to head if running under Greasemonkey
+	if (typeof GM_info == 'object') {
+		var script = 'var wDiff; if (wDiff === undefined) { wDiff = {}; } wDiff.BlockHandler = ' + wDiff.BlockHandler.toString();
+		wDiff.AddScript(script);
+	}
 	return;
 };
 
@@ -1176,9 +1297,9 @@ wDiff.DetectBlocks = function (text, blocks, groups) {
 	// find groups of continuous old text blocks
 	wDiff.GetGroups(blocks, groups);
 
-	// convert groups to insertions/deletions if maximal block length is too short 
+	// convert groups to insertions/deletions if maximal block length is too short
 	if ( (wDiff.blockMinLength > 0) && (wDiff.UnlinkBlocks(text, blocks, groups) === true) ) {
-		
+
 		// repeat from start after conversion to insertions/deletions
 		wDiff.GetSameBlocks(text, blocks);
 		wDiff.GetSections(blocks, sections);
@@ -2041,7 +2162,7 @@ wDiff.AssembleDiff = function (text, blocks, groups) {
 				}
 			}
 
-			// moved block too small, make it a deletion at its original position
+			// display as deletion at original position
 			if (wDiff.showBlockMoves === false) {
 				mark = wDiff.htmlDeleteStart + wDiff.HtmlEscape(movedText) + wDiff.htmlDeleteEnd;
 			}
@@ -2096,15 +2217,30 @@ wDiff.AssembleDiff = function (text, blocks, groups) {
 
 
 //
-// wDiff.HtmlCustomize: customize move indicator html: replace {block} with block style, {mark} with mark style, and {title} with title attribute
+// wDiff.HtmlCustomize: customize move indicator html: {block}: block number style, {mark}: mark number style, {class}: class number, {number}: block number, {title}: title attribute (popup)
 //   input: text (html or css code)
 //   returns: customized text
 //   called from: wDiff.AssembleDiff()
 
 wDiff.HtmlCustomize = function (text, number, title) {
 
-	text = text.replace(/\{block\}/, wDiff.styleBlockColor[number] || '');
-	text = text.replace(/\{mark\}/, wDiff.styleMarkColor[number] || '');
+	if (wDiff.coloredBlocks === true) {
+		var blockStyle = wDiff.styleBlockColor[number];
+		if (blockStyle === undefined) {
+			blockStyle = '';
+		}
+		var markStyle = wDiff.styleMarkColor[number];
+		if (markStyle === undefined) {
+			markStyle = '';
+		}
+		text = text.replace(/\{block\}/g, ' ' + blockStyle);
+		text = text.replace(/\{mark\}/g, ' ' + markStyle);
+		text = text.replace(/\{class\}/g, number);
+	}
+	else {
+		text = text.replace(/\{block\}|\{mark\}|\{class\}/g, '');
+	}
+	text = text.replace(/\{number\}/g, number);
 
 	// shorten title text, replace {title}
 	if ( (title !== undefined) && (title !== '') ) {
@@ -2118,6 +2254,9 @@ wDiff.HtmlCustomize = function (text, number, title) {
 		title = title.replace(/\t/g, '&nbsp;&nbsp;');
 		title = title.replace(/  /g, '&nbsp;&nbsp;');
 		text = text.replace(/\{title\}/, ' title="' + title + '"');
+	}
+	else {
+		text = text.replace(/\{title\}/, '');
 	}
 	return text;
 };
@@ -2173,7 +2312,7 @@ wDiff.ShortenOutput = function (html) {
 	html = html.replace(wDiff.htmlContainerEnd, '');
 
 	// scan for diff html tags
-	var regExpDiff = /<\w+\b[^>]*\bclass="wDiff(MarkLeft|MarkRight|BlockLeft|BlockRight|Delete|Insert)"[^>]*>(.|\n)*?<!--wDiff\1-->/g;
+	var regExpDiff = /<\w+\b[^>]*\bclass="[^">]*?\bwDiff(MarkLeft|MarkRight|BlockLeft|BlockRight|Delete|Insert)\b[^">]*"[^>]*>(.|\n)*?<!--wDiff\1-->/g;
 	var tagStart = [];
 	var tagEnd = [];
 	var i = 0;
@@ -2182,7 +2321,7 @@ wDiff.ShortenOutput = function (html) {
 	// save tag positions
 	while ( (regExpMatch = regExpDiff.exec(html)) !== null ) {
 
-	// combine consecutive diff tags
+		// combine consecutive diff tags
 		if ( (i > 0) && (tagEnd[i - 1] == regExpMatch.index) ) {
 			tagEnd[i - 1] = regExpMatch.index + regExpMatch[0].length;
 		}
@@ -2455,6 +2594,25 @@ wDiff.ShortenOutput = function (html) {
 	// WED('diff', diff);
 
 	return diff;
+};
+
+
+//
+// wDiff.AddScript: add script to head
+//
+
+wDiff.AddScript = function (code) {
+
+	var script = document.createElement('script');
+	script.id = 'wDiffBlockHandler';
+	if (script.innerText !== undefined) {
+		script.innerText = code;
+	}
+	else {
+		script.textContent = code;
+	}
+	wikEd.head.appendChild(script);
+	return;
 };
 
 
