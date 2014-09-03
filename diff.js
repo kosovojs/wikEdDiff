@@ -2,8 +2,8 @@
 
 // ==UserScript==
 // @name        wDiff
-// @version     1.0.8
-// @date        September 02, 2014
+// @version     1.0.9
+// @date        September 03, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
 // @source      https://en.wikipedia.org/wiki/User:Cacycle/diff.js
@@ -64,34 +64,35 @@ symbol[]:         array of objects that hold token counters and pointers:
 blocks[]:         array of objects that holds block (consecutive text tokens) data in order of the new text
 	.oldBlock:        number of block in old text order
 	.newBlock:        number of block in new text order
-	.oldNumber:       old text token number of first token in block
-	.newNumber:       new text token number of first token in block
-	.oldStart:        old text token index of first token in block
-	.count            number of token in block
-	.chars:           char length of block
+	.oldNumber:       old text token number of first token
+	.newNumber:       new text token number of first token
+	.oldStart:        old text token index of first token
+	.count            number of tokens
+	.words:           word count
+	.chars:           char length
 	.type:            'same', 'del', 'ins'
-	.section:         section number of block (for testing)
+	.section:         section number
 	.group:           group number of block
-	.fixed:           block belongs to fixed (not moved) group (for testing)
+	.fixed:           belongs to a fixed (not moved) group
 	.string:          string of block tokens
 
 groups[]:        section blocks that are consecutive in old text
-	oldNumber:       first block's oldNumber
-	blockStart:      first block index of group
-	blockEnd:        last block index of group
-	maxWords:        word count of longest block
-	words:           word count of group
-	chars:           char count of group
-	fixed:           group is set to fixed (not moved)
-	moved[]:         list of groups that have been moved from this position
-	movedFrom:       position this group has been moved from
-	color:           color number of moved group
-	diff:            group diff
+	.oldNumber:       first block oldNumber
+	.blockStart:      first block index
+	.blockEnd:        last block index
+	.maxWords:        word count of longest block
+	.words:           word count
+	.chars:           char count
+	.fixed:           not moved from original position
+	.moved[]:         list of groups that have been moved from this position
+	.movedFrom:       position this group has been moved from
+	.color:           color number of moved group
+	.diff:            group diff
 
 */
 
 // JSHint options: W004: is already defined, W097: Use the function form of "use strict", W100: This character may get silently deleted by one or more browsers
-/* jshint -W004, -W097, -W100, newcap: false, browser: true, jquery: true, sub: true, bitwise: true, curly: false, evil: true, forin: true, freeze: true, immed: true, latedef: true, loopfunc: true, quotmark: single, undef: true */
+/* jshint -W004, -W097, -W100, newcap: false, browser: true, jquery: true, sub: true, bitwise: true, curly: true, evil: true, forin: true, freeze: true, immed: true, latedef: true, loopfunc: true, quotmark: single, undef: true */
 /* global console */
 
 // turn on ECMAScript 5 strict mode
@@ -179,19 +180,19 @@ if (wDiff.fragmentJoinChars  === undefined) { wDiff.fragmentJoinChars = 1000; }
 if (wDiff.stylesheet === undefined) {
 	wDiff.stylesheet =
 	'.wDiffTab:before { content: "→"; color: #bbb; font-size: smaller; }' +
-	'.wDiffNewline:before { content: "¶"; color: #ccc; padding: 0 0.2em 0 1px; }' +
+	'.wDiffNewline:before { content: " "; }' +
 	'.wDiffMarkRight:before { content: "▶"; }' +
 	'.wDiffMarkLeft:before  { content: "◀"; }' +
 	'.wDiffDelete { font-weight: normal; text-decoration: none; color: #fff; background-color: #c33; border-radius: 0.25em; padding: 0.2em 1px; }' +
 	'.wDiffInsert { font-weight: normal; text-decoration: none; color: #fff; background-color: #07e; border-radius: 0.25em; padding: 0.2em 1px; }' +
-	'.wDiffBlockLeft  { background-color: #ddd; border-radius: 0.25em; padding: 0.25em 1px; margin: 0 1px; }' +
-	'.wDiffBlockRight { background-color: #ddd; border-radius: 0.25em; padding: 0.25em 1px; margin: 0 1px; }' +
-	'.wDiffMarkLeft  { color: #ddd; background-color: #c33; border-radius: 0.25em; padding: 0.2em 0.2em; margin: 0 1px; }' +
-	'.wDiffMarkRight { color: #ddd; background-color: #c33; border-radius: 0.25em; padding: 0.2em 0.2em; margin: 0 1px; }' +
+	'.wDiffBlockLeft  { background-color: #d8d8d8; border-radius: 0.25em; padding: 0.25em 1px; margin: 0 1px; }' +
+	'.wDiffBlockRight { background-color: #d8d8d8; border-radius: 0.25em; padding: 0.25em 1px; margin: 0 1px; }' +
+	'.wDiffMarkLeft  { color: #d8d8d8; background-color: #c33; border-radius: 0.25em; padding: 0.2em 0.2em; margin: 0 1px; }' +
+	'.wDiffMarkRight { color: #d8d8d8; background-color: #c33; border-radius: 0.25em; padding: 0.2em 0.2em; margin: 0 1px; }' +
 	'.wDiffFragment { white-space: pre-wrap; background: #fcfcfc; border: #bbb solid; border-width: 1px 1px 1px 0.5em; border-radius: 0.5em; font-family: inherit; font-size: 88%; line-height: 1.6; box-shadow: 2px 2px 2px #ddd; padding: 1em; margin: 0; }' +
 	'.wDiffNoChange { white-space: pre-wrap; background: #f0f0f0; border: #bbb solid; border-width: 1px 1px 1px 0.5em; border-radius: 0.5em; font-family: inherit; font-size: 88%; line-height: 1.6; box-shadow: 2px 2px 2px #ddd; padding: 0.5em; margin: 1em 0; }' +
 	'.wDiffSeparator { margin-bottom: 1em; }' +
-	'.wDiffBlock { background-color: #ddd; }' +
+	'.wDiffBlock { }' +
 	'.wDiffBlock0 { background-color: #ffff60; }' +
 	'.wDiffBlock1 { background-color: #c0ff60; }' +
 	'.wDiffBlock2 { background-color: #ffd8ff; }' +
@@ -201,7 +202,7 @@ if (wDiff.stylesheet === undefined) {
 	'.wDiffBlock6 { background-color: #ffaaff; }' +
 	'.wDiffBlock7 { background-color: #ffbbbb; }' +
 	'.wDiffBlock8 { background-color: #a0e8a0; }' +
-	'.wDiffMark { color: #ddd; }' +
+	'.wDiffMark { }' +
 	'.wDiffMark0 { color: #ffff60; }' +
 	'.wDiffMark1 { color: #c0ff60; }' +
 	'.wDiffMark2 { color: #ffd8ff; }' +
@@ -296,71 +297,74 @@ if (wDiff.BlockHandler === undefined) {	wDiff.BlockHandler = function (event, el
 	var number = element.id.replace(/\D/g, '');
 	var block = document.getElementById('wDiffBlock' + number);
 	var mark = document.getElementById('wDiffMark' + number);
-	switch (type) {
 
-		// highlight corresponding mark/block pairs
-		case undefined:
-		case 'mouseover':
-			if (element.addEventListener !== undefined) {
-				element.addEventListener('mouseout', wDiff.BlockHandler, false);
-				element.addEventListener('click', wDiff.BlockHandler, false);
-			}
-			else if (element.attachEvent !== undefined) {
-				element.attachEvent('onmouseout', wDiff.BlockHandler);
-				element.attachEvent('onclick', wDiff.BlockHandler);
-			}
-			else {
-				return;
-			}
-			block.className += ' wDiffBlockHighlight';
-			mark.className += ' wDiffMarkHighlight';
-			break;
+	// highlight corresponding mark/block pairs
+	if ( (type === undefined) || (type == 'mouseover') ) {
+		if (element.addEventListener !== undefined) {
+			element.addEventListener('mouseout', wDiff.BlockHandler, false);
+			element.addEventListener('click', wDiff.BlockHandler, false);
+		}
+		else if (element.attachEvent !== undefined) {
+			element.attachEvent('onmouseout', wDiff.BlockHandler);
+			element.attachEvent('onclick', wDiff.BlockHandler);
+		}
+		else {
+			return;
+		}
+		block.className += ' wDiffBlockHighlight';
+		mark.className += ' wDiffMarkHighlight';
+	}
 
-		// remove mark/block highlighting
-		case 'mouseout':
-			var highlighted = document.getElementsByClassName('wDiffBlockHighlight');
-			for (var i = 0; i < highlighted.length; i ++) {
-				highlighted[i].className = highlighted[i].className.replace(/ wDiffBlockHighlight/g, '');
-			}
-			var highlighted = document.getElementsByClassName('wDiffMarkHighlight');
-			for (var i = 0; i < highlighted.length; i ++) {
-				highlighted[i].className = highlighted[i].className.replace(/ wDiffMarkHighlight/g, '');
-			}
-			break;
+	// remove mark/block highlighting
+	else if ( (type == 'mouseout') || (type == 'click') ) {
 
-		// scroll to corresponding mark/block element
-		case 'click':
-
-			// remove element click handler
-			if (element.removeEventListener !== undefined) {
-				element.removeEventListener('mouseout', wDiff.BlockHandler, false);
+		// getElementsByClassName
+		var container = element.parentNode;
+		var spans = container.getElementsByTagName('span');
+		for (var i = 0; i < spans.length; i ++) {
+			if ( ( (spans[i] != block) && (spans[i] != mark) ) || (type != 'click') ) {
+				if (spans[i].className.indexOf(' wDiffBlockHighlight') != -1) {
+					spans[i].className = spans[i].className.replace(/ wDiffBlockHighlight/g, '');
+				}
+				else if (spans[i].className.indexOf(' wDiffMarkHighlight') != -1) {
+					spans[i].className = spans[i].className.replace(/ wDiffMarkHighlight/g, '');
+				}
 			}
-			else {
-				element.detachEvent('onmouseout', wDiff.BlockHandler);
-			}
+		}
+	}
 
-			// get corresponding element
-			var corrElement;
-			if (element == block) {
-				corrElement = mark;
-			}
-			else {
-				corrElement = block;
-			}
+	// scroll to corresponding mark/block element
+	if (type == 'click') {
 
-			// get offsetTop
-			var corrElementPos = 0;
-			var node = corrElement;
-			do {
-				corrElementPos += node.offsetTop;
-			} while ( (node = node.offsetParent) !== null );
+		// remove element click handler
+		if (element.removeEventListener !== undefined) {
+			element.removeEventListener('mouseout', wDiff.BlockHandler, false);
+		}
+		else {
+			element.detachEvent('onmouseout', wDiff.BlockHandler);
+		}
 
-			// scroll element under mouse cursor
-			var top = window.pageYOffset;
-			var cursor = event.pageY;
-			var line = parseInt(window.getComputedStyle(corrElement).getPropertyValue('line-height'));
-			window.scroll(0, corrElementPos + top - cursor + line / 2);
-			break;
+		// get corresponding element
+		var corrElement;
+		if (element == block) {
+			corrElement = mark;
+		}
+		else {
+			corrElement = block;
+		}
+
+		// getOffsetTop
+		var corrElementPos = 0;
+		var node = corrElement;
+		do {
+			corrElementPos += node.offsetTop;
+		} while ( (node = node.offsetParent) !== null );
+
+		// scroll element under mouse cursor
+		var top = window.pageYOffset;
+		var cursor = event.pageY;
+		var line = parseInt(window.getComputedStyle(corrElement).getPropertyValue('line-height'));
+		window.scroll(0, corrElementPos + top - cursor + line / 2);
 	}
 	return;
 }; }
@@ -1296,6 +1300,9 @@ wDiff.DetectBlocks = function (text, blocks, groups) {
 	// find groups of continuous old text blocks
 	wDiff.GetGroups(blocks, groups);
 
+	// set longest sequence of increasing groups in sections as fixed (not moved)
+	wDiff.SetFixed(blocks, groups, sections);
+
 	// convert groups to insertions/deletions if maximal block length is too short
 	if ( (wDiff.blockMinLength > 0) && (wDiff.UnlinkBlocks(text, blocks, groups) === true) ) {
 
@@ -1303,10 +1310,8 @@ wDiff.DetectBlocks = function (text, blocks, groups) {
 		wDiff.GetSameBlocks(text, blocks);
 		wDiff.GetSections(blocks, sections);
 		wDiff.GetGroups(blocks, groups);
+		wDiff.SetFixed(blocks, groups, sections);
 	}
-
-	// set longest sequence of increasing groups in sections as fixed (not moved)
-	wDiff.SetFixed(blocks, groups, sections);
 
 	// collect deletion ('del') blocks from old text
 	wDiff.GetDelBlocks(text, blocks);
@@ -1382,6 +1387,7 @@ wDiff.GetSameBlocks = function (text, blocks) {
 				newNumber: text.newText.tokens[iStart].number,
 				oldStart:  jStart,
 				count:     count,
+				words:     wDiff.WordCount(string),
 				chars:     chars,
 				type:      'same',
 				section:   null,
@@ -1490,11 +1496,10 @@ wDiff.GetGroups = function (blocks, groups) {
 			oldBlock = blocks[i].oldBlock;
 
 			// get word and char count of block
-			var blockWords = wDiff.WordCount(blocks[i].string);
-			if (blockWords > maxWords) {
-				maxWords = blockWords;
+			if (blocks[i].words > maxWords) {
+				maxWords = blocks[i].words;
 			}
-			words += blockWords;
+			words += blocks[i].words;
 			chars += blocks[i].chars;
 			groupEnd = i;
 		}
@@ -1535,7 +1540,7 @@ wDiff.GetGroups = function (blocks, groups) {
 };
 
 
-// wDiff.UnlinkBlocks: remove 'same' blocks in groups of continuous old text blocks if too short
+// wDiff.UnlinkBlocks: convert 'same' blocks in groups of continuous old text blocks into 'ins'/'del' pairs if too short
 //   called from: DetectBlocks()
 //   changes: text.newText/oldText[].link
 //   returns: true if text tokens were unlinked
@@ -1546,27 +1551,62 @@ wDiff.UnlinkBlocks = function (text, blocks, groups) {
 
 	// cycle through groups
 	for (var group = 0; group < groups.length; group ++) {
-		if ( (groups[group].maxWords < wDiff.blockMinLength) && (groups[group].fixed === false) ) {
+		if (groups[group].fixed === false) {
 			var blockStart = groups[group].blockStart;
 			var blockEnd = groups[group].blockEnd;
 
-			// cycle through blocks
-			for (var block = blockStart; block <= blockEnd; block ++) {
-
-				// cycle through old text
-				var j = blocks[block].oldStart;
-				for (var count = 0; count < blocks[block].count; count ++) {
-
-					// unlink tokens
-					text.newText.tokens[ text.oldText.tokens[j].link ].link = null;
-					text.oldText.tokens[j].link = null;
-					j = text.oldText.tokens[j].next;
+			// unlink whole group if no block is at least blockMinLength words long
+			if (groups[group].maxWords < wDiff.blockMinLength) {
+				for (var block = blockStart; block <= blockEnd; block ++) {
+					wDiff.UnlinkSingleBlock(blocks[block], text);
+					unlinked = true;
 				}
-				unlinked = true;
+			}
+
+			// unlink border blocks without words/blanks
+			else {
+
+				// unlink start blocks of 0 words/newlines
+				for (var block = blockStart; block <= blockEnd; block ++) {
+					if ( (blocks[block].words !== 0) || (blocks[block].string == '\n') ) {
+						break;
+					}
+					wDiff.UnlinkSingleBlock(blocks[block], text);
+					unlinked = true;
+					blockStart = block;
+				}
+
+				// unlink end blocks of 0 words/newlines
+				for (var block = blockEnd; block > blockStart; block --) {
+					if ( (blocks[block].words !== 0) || (blocks[block].string == '\n') ) {
+						break;
+					}
+					wDiff.UnlinkSingleBlock(blocks[block], text);
+					unlinked = true;
+				}
 			}
 		}
 	}
 	return unlinked;
+};
+
+
+// wDiff.UnlinkBlock: un-link text tokens of block, converting them into 'ins'/'del' pairs
+//   called from: wDiff.UnlinkBlocks()
+//   changes: text.newText/oldText[].link
+
+wDiff.UnlinkSingleBlock = function (block, text) {
+
+	// cycle through old text
+	var j = block.oldStart;
+	for (var count = 0; count < block.count; count ++) {
+
+		// unlink tokens
+		text.newText.tokens[ text.oldText.tokens[j].link ].link = null;
+		text.oldText.tokens[j].link = null;
+		j = text.oldText.tokens[j].next;
+	}
+	return;
 };
 
 
@@ -1697,6 +1737,7 @@ wDiff.GetDelBlocks = function (text, blocks) {
 				newNumber: null,
 				oldStart:  oldStart,
 				count:     count,
+				words:     null,
 				chars:     null,
 				type:      'del',
 				section:   null,
@@ -1832,6 +1873,7 @@ wDiff.GetInsBlocks = function (text, blocks) {
 				newNumber: text.newText.tokens[iStart].number,
 				oldStart:  null,
 				count:     count,
+				words:     null,
 				chars:     null,
 				type:      'ins',
 				section:   null,
@@ -2083,7 +2125,7 @@ wDiff.AssembleDiff = function (text, blocks, groups) {
 
 		// check for colored block and move direction
 		var blockFrom = null;
-		if ( (fixed === false) && (color !== null) ) {
+		if (color !== null) {
 			if (groups[ groups[group].movedFrom ].blockStart < blockStart) {
 				blockFrom = 'left';
 			}
@@ -2110,6 +2152,9 @@ wDiff.AssembleDiff = function (text, blocks, groups) {
 
 			// add 'same' (unchanged) text
 			if (type == 'same') {
+				if (color !== null) {
+					string = string.replace(/\n/g, wDiff.htmlNewline);
+				}
 				diff += string;
 			}
 
@@ -2610,7 +2655,7 @@ wDiff.AddScript = function (code) {
 	else {
 		script.textContent = code;
 	}
-	wikEd.head.appendChild(script);
+	document.getElementsByTagName('head')[0].appendChild(script);
 	return;
 };
 
@@ -2665,9 +2710,9 @@ wDiff.DebugText = function (text) {
 //
 
 wDiff.DebugBlocks = function (blocks) {
-	var dump = '\ni \toldBl \tnewBl \toldNm \tnewNm \toldSt \tcount \tchars \ttype \tsect \tgroup \tfixed \tstring\n';
+	var dump = '\ni \toldBl \tnewBl \toldNm \tnewNm \toldSt \tcount \twords \tchars \ttype \tsect \tgroup \tfixed \tstring\n';
 	for (var i = 0; i < blocks.length; i ++) {
-		dump += i + ' \t' + blocks[i].oldBlock + ' \t' + blocks[i].newBlock + ' \t' + blocks[i].oldNumber + ' \t' + blocks[i].newNumber + ' \t' + blocks[i].oldStart + ' \t' + blocks[i].count + ' \t' + blocks[i].chars + ' \t' + blocks[i].type + ' \t' + blocks[i].section + ' \t' + blocks[i].group + ' \t' + blocks[i].fixed + ' \t' + wDiff.DebugShortenString(blocks[i].string) + '\n';
+		dump += i + ' \t' + blocks[i].oldBlock + ' \t' + blocks[i].newBlock + ' \t' + blocks[i].oldNumber + ' \t' + blocks[i].newNumber + ' \t' + blocks[i].oldStart + ' \t' + blocks[i].count + ' \t' + blocks[i].words + ' \t' + blocks[i].chars + ' \t' + blocks[i].type + ' \t' + blocks[i].section + ' \t' + blocks[i].group + ' \t' + blocks[i].fixed + ' \t' + wDiff.DebugShortenString(blocks[i].string) + '\n';
 	}
 	return dump;
 };
