@@ -2,8 +2,8 @@
 
 // ==UserScript==
 // @name        wDiff
-// @version     1.0.9
-// @date        September 03, 2014
+// @version     1.0.10
+// @date        September 08, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
 // @source      https://en.wikipedia.org/wiki/User:Cacycle/diff.js
@@ -21,11 +21,16 @@ Communications of the ACM 21(4):264 (1978)
 http://doi.acm.org/10.1145/359460.359467
 
 Additional features:
+
 * Word (token) types have been optimized for MediaWiki source texts
-* Stepwise token size refinement, starting with paragraphs, then sentences, words, and finally characters
+* Resolution down to characters level
+* Highlighting of moved blocks and their original position marks
+* Stepwise split (paragraphs, sentences, words, chars)
+* Recursive diff
 * Additional post-pass-5 code for resolving islands caused by common tokens at the border of sequences of common tokens
-* Color coding of moved blocks and their marks at the original position
-* Block detection minimizes length of moved vs. static blocks
+* Block move detection and visualization
+* Minimizing length of moved vs. static blocks
+* Bubbling up of ambiguous unresolved regions to next line break
 * Optional omission of unchanged irrelevant parts from the output
 * Fully customizable
 * Well commented and documented code
@@ -50,6 +55,7 @@ text:             objects for text related data
 			.link:            index of corresponding token in new or old text (OA and NA)
 			.number:          list enumeration number
 			.parsed:          token has been added to symbol table
+			.unique:          unique token in whole text
 		.first:           index of first token in tokens list
 		.last:            index of last token in tokens list
 		.diff:          diff html
@@ -68,6 +74,7 @@ blocks[]:         array of objects that holds block (consecutive text tokens) da
 	.newNumber:       new text token number of first token
 	.oldStart:        old text token index of first token
 	.count            number of tokens
+	.unique:          contains unique matched token
 	.words:           word count
 	.chars:           char length
 	.type:            'same', 'del', 'ins'
@@ -80,6 +87,7 @@ groups[]:        section blocks that are consecutive in old text
 	.oldNumber:       first block oldNumber
 	.blockStart:      first block index
 	.blockEnd:        last block index
+	.unique:          contains unique matched token
 	.maxWords:        word count of longest block
 	.words:           word count
 	.chars:           char count
@@ -124,17 +132,23 @@ if (wDiff.coloredBlocks === undefined) { wDiff.coloredBlocks = false; }
 // UniCode letter support for regexps, from http://xregexp.com/addons/unicode/unicode-base.js v1.0.0
 if (wDiff.letters === undefined) { wDiff.letters = 'a-zA-Z0-9' + '00AA00B500BA00C0-00D600D8-00F600F8-02C102C6-02D102E0-02E402EC02EE0370-037403760377037A-037D03860388-038A038C038E-03A103A3-03F503F7-0481048A-05270531-055605590561-058705D0-05EA05F0-05F20620-064A066E066F0671-06D306D506E506E606EE06EF06FA-06FC06FF07100712-072F074D-07A507B107CA-07EA07F407F507FA0800-0815081A082408280840-085808A008A2-08AC0904-0939093D09500958-09610971-09770979-097F0985-098C098F09900993-09A809AA-09B009B209B6-09B909BD09CE09DC09DD09DF-09E109F009F10A05-0A0A0A0F0A100A13-0A280A2A-0A300A320A330A350A360A380A390A59-0A5C0A5E0A72-0A740A85-0A8D0A8F-0A910A93-0AA80AAA-0AB00AB20AB30AB5-0AB90ABD0AD00AE00AE10B05-0B0C0B0F0B100B13-0B280B2A-0B300B320B330B35-0B390B3D0B5C0B5D0B5F-0B610B710B830B85-0B8A0B8E-0B900B92-0B950B990B9A0B9C0B9E0B9F0BA30BA40BA8-0BAA0BAE-0BB90BD00C05-0C0C0C0E-0C100C12-0C280C2A-0C330C35-0C390C3D0C580C590C600C610C85-0C8C0C8E-0C900C92-0CA80CAA-0CB30CB5-0CB90CBD0CDE0CE00CE10CF10CF20D05-0D0C0D0E-0D100D12-0D3A0D3D0D4E0D600D610D7A-0D7F0D85-0D960D9A-0DB10DB3-0DBB0DBD0DC0-0DC60E01-0E300E320E330E40-0E460E810E820E840E870E880E8A0E8D0E94-0E970E99-0E9F0EA1-0EA30EA50EA70EAA0EAB0EAD-0EB00EB20EB30EBD0EC0-0EC40EC60EDC-0EDF0F000F40-0F470F49-0F6C0F88-0F8C1000-102A103F1050-1055105A-105D106110651066106E-10701075-1081108E10A0-10C510C710CD10D0-10FA10FC-1248124A-124D1250-12561258125A-125D1260-1288128A-128D1290-12B012B2-12B512B8-12BE12C012C2-12C512C8-12D612D8-13101312-13151318-135A1380-138F13A0-13F41401-166C166F-167F1681-169A16A0-16EA1700-170C170E-17111720-17311740-17511760-176C176E-17701780-17B317D717DC1820-18771880-18A818AA18B0-18F51900-191C1950-196D1970-19741980-19AB19C1-19C71A00-1A161A20-1A541AA71B05-1B331B45-1B4B1B83-1BA01BAE1BAF1BBA-1BE51C00-1C231C4D-1C4F1C5A-1C7D1CE9-1CEC1CEE-1CF11CF51CF61D00-1DBF1E00-1F151F18-1F1D1F20-1F451F48-1F4D1F50-1F571F591F5B1F5D1F5F-1F7D1F80-1FB41FB6-1FBC1FBE1FC2-1FC41FC6-1FCC1FD0-1FD31FD6-1FDB1FE0-1FEC1FF2-1FF41FF6-1FFC2071207F2090-209C21022107210A-211321152119-211D212421262128212A-212D212F-2139213C-213F2145-2149214E218321842C00-2C2E2C30-2C5E2C60-2CE42CEB-2CEE2CF22CF32D00-2D252D272D2D2D30-2D672D6F2D80-2D962DA0-2DA62DA8-2DAE2DB0-2DB62DB8-2DBE2DC0-2DC62DC8-2DCE2DD0-2DD62DD8-2DDE2E2F300530063031-3035303B303C3041-3096309D-309F30A1-30FA30FC-30FF3105-312D3131-318E31A0-31BA31F0-31FF3400-4DB54E00-9FCCA000-A48CA4D0-A4FDA500-A60CA610-A61FA62AA62BA640-A66EA67F-A697A6A0-A6E5A717-A71FA722-A788A78B-A78EA790-A793A7A0-A7AAA7F8-A801A803-A805A807-A80AA80C-A822A840-A873A882-A8B3A8F2-A8F7A8FBA90A-A925A930-A946A960-A97CA984-A9B2A9CFAA00-AA28AA40-AA42AA44-AA4BAA60-AA76AA7AAA80-AAAFAAB1AAB5AAB6AAB9-AABDAAC0AAC2AADB-AADDAAE0-AAEAAAF2-AAF4AB01-AB06AB09-AB0EAB11-AB16AB20-AB26AB28-AB2EABC0-ABE2AC00-D7A3D7B0-D7C6D7CB-D7FBF900-FA6DFA70-FAD9FB00-FB06FB13-FB17FB1DFB1F-FB28FB2A-FB36FB38-FB3CFB3EFB40FB41FB43FB44FB46-FBB1FBD3-FD3DFD50-FD8FFD92-FDC7FDF0-FDFBFE70-FE74FE76-FEFCFF21-FF3AFF41-FF5AFF66-FFBEFFC2-FFC7FFCA-FFCFFFD2-FFD7FFDA-FFDC'.replace(/(\w{4})/g, '\\u$1'); }
 
-// regExp for splitting into paragraphs after newline
-if (wDiff.regExpParagraph === undefined) { wDiff.regExpParagraph = new RegExp('(.|\\n)+?(\\n|$)', 'g'); }
+// regExps for splitting text
+if (wDiff.regExpSplit === undefined) {
+	wDiff.regExpSplit = {
+		
+		// after newline
+		paragraph: new RegExp('(.|\\n)+?(\\n|$)', 'g'),
+		
+		// after .spaces or before newline
+		sentence: new RegExp('\\n|.*?\\.( +|(?=\\n))|.+?(?=\\n)', 'g'),
+		
+		// words, multi-char markup, and chars
+		word: new RegExp('([' + wDiff.letters + '])+|\\[\\[|\\]\\]|\\{\\{|\\}\\}|&\\w+;|\'\'\'|\'\'|==+|\\{\\||\\|\\}|\\|-|.', 'g'),
 
-// regExp for splitting into sentences after .spaces or before newline
-if (wDiff.regExpSentence === undefined) { wDiff.regExpSentence = new RegExp('\\n|.*?\\.( +|(?=\\n))|.+?(?=\\n)', 'g'); }
-
-// regExp for splitting into words, multi-char markup, and chars
-if (wDiff.regExpWord === undefined) { wDiff.regExpWord = new RegExp('([' + wDiff.letters + '])+|\\[\\[|\\]\\]|\\{\\{|\\}\\}|&\\w+;|\'\'\'|\'\'|==+|\\{\\||\\|\\}|\\|-|.', 'g'); }
-
-// regExp for splitting into chars
-if (wDiff.regExpChar === undefined) { wDiff.regExpChar = new RegExp('.', 'g'); }
+		// chars
+		character: new RegExp('.', 'g')
+	};
+}
 
 // regExps for bubbling up gaps
 if (wDiff.regExpBubbleStop === undefined) { wDiff.regExpBubbleStop = /\n$/; }
@@ -143,34 +157,39 @@ if (wDiff.regExpBubbleClosing === undefined) { wDiff.regExpBubbleClosing = /^[\s
 // regExp for counting words
 if (wDiff.regExpWordCount === undefined) { wDiff.regExpWordCount = new RegExp('(^|[^' + wDiff.letters + '])[' + wDiff.letters + '][' + wDiff.letters + '_\'’]*', 'g'); }
 
+// regExp for wiki code non-letter characters
+if (wDiff.regExpWikiCodeChars === undefined) { wDiff.regExpWikiCodeChars = /^[ \t\n\[\]{}|+\-!*#:;=<>'\/_,.&?]+$/; }
+
 //
 // shorten output settings
 //
 
 // characters before diff tag to search for previous heading, paragraph, line break, cut characters
-if (wDiff.headingBefore   === undefined) { wDiff.headingBefore   = 1500; }
-if (wDiff.paragraphBefore === undefined) { wDiff.paragraphBefore = 1500; }
-if (wDiff.lineBeforeMax   === undefined) { wDiff.lineBeforeMax   = 1000; }
-if (wDiff.lineBeforeMin   === undefined) { wDiff.lineBeforeMin   =  500; }
-if (wDiff.blankBeforeMax  === undefined) { wDiff.blankBeforeMax  = 1000; }
-if (wDiff.blankBeforeMin  === undefined) { wDiff.blankBeforeMin  =  500; }
-if (wDiff.charsBefore     === undefined) { wDiff.charsBefore     =  500; }
+if (wDiff.headingBefore      === undefined) { wDiff.headingBefore      = 1500; }
+if (wDiff.paragraphBeforeMax === undefined) { wDiff.paragraphBeforeMax = 1500; }
+if (wDiff.paragraphBeforeMin === undefined) { wDiff.paragraphBeforeMin =  500; }
+if (wDiff.lineBeforeMax      === undefined) { wDiff.lineBeforeMax      = 1000; }
+if (wDiff.lineBeforeMin      === undefined) { wDiff.lineBeforeMin      =  500; }
+if (wDiff.blankBeforeMax     === undefined) { wDiff.blankBeforeMax     = 1000; }
+if (wDiff.blankBeforeMin     === undefined) { wDiff.blankBeforeMin     =  500; }
+if (wDiff.charsBefore        === undefined) { wDiff.charsBefore        =  500; }
 
 // characters after diff tag to search for next heading, paragraph, line break, or characters
-if (wDiff.headingAfter   === undefined) { wDiff.headingAfter   = 1500; }
-if (wDiff.paragraphAfter === undefined) { wDiff.paragraphAfter = 1500; }
-if (wDiff.lineAfterMax   === undefined) { wDiff.lineAfterMax   = 1000; }
-if (wDiff.lineAfterMin   === undefined) { wDiff.lineAfterMin   =  500; }
-if (wDiff.blankAfterMax  === undefined) { wDiff.blankAfterMax  = 1000; }
-if (wDiff.blankAfterMin  === undefined) { wDiff.blankAfterMin  =  500; }
-if (wDiff.charsAfter     === undefined) { wDiff.charsAfter     =  500; }
+if (wDiff.headingAfter      === undefined) { wDiff.headingAfter      = 1500; }
+if (wDiff.paragraphAfterMax === undefined) { wDiff.paragraphAfterMax = 1500; }
+if (wDiff.paragraphAfterMin === undefined) { wDiff.paragraphAfterMin =  500; }
+if (wDiff.lineAfterMax      === undefined) { wDiff.lineAfterMax      = 1000; }
+if (wDiff.lineAfterMin      === undefined) { wDiff.lineAfterMin      =  500; }
+if (wDiff.blankAfterMax     === undefined) { wDiff.blankAfterMax     = 1000; }
+if (wDiff.blankAfterMin     === undefined) { wDiff.blankAfterMin     =  500; }
+if (wDiff.charsAfter        === undefined) { wDiff.charsAfter        =  500; }
 
 // lines before and after diff tag to search for previous heading, paragraph, line break, cut characters
 if (wDiff.linesBeforeMax === undefined) { wDiff.linesBeforeMax = 10; }
 if (wDiff.linesAfterMax  === undefined) { wDiff.linesAfterMax  = 10; }
 
 // maximal fragment distance to join close fragments
-if (wDiff.fragmentJoinLines  === undefined) { wDiff.fragmentJoinLines = 10; }
+if (wDiff.fragmentJoinLines  === undefined) { wDiff.fragmentJoinLines = 5; }
 if (wDiff.fragmentJoinChars  === undefined) { wDiff.fragmentJoinChars = 1000; }
 
 //
@@ -458,27 +477,33 @@ wDiff.Diff = function (oldString, newString) {
 		wDiff.HtmlFormat(text);
 		return text.diff;
 	}
+	
+	// new symbols object
+	var symbols = {
+		token: [],
+		hash:  {}
+	};
 
 	// split new and old text into paragraps
-	wDiff.Split(text.newText, wDiff.regExpParagraph);
-	wDiff.Split(text.oldText, wDiff.regExpParagraph);
+	wDiff.Split(text.newText, 'paragraph');
+	wDiff.Split(text.oldText, 'paragraph');
 
 	// calculate diff
-	wDiff.CalculateDiff(text);
+	wDiff.CalculateDiff(text, symbols, 'paragraph');
 
 	// refine different paragraphs into sentences
-	wDiff.SplitRefine(text.newText, wDiff.regExpSentence);
-	wDiff.SplitRefine(text.oldText, wDiff.regExpSentence);
+	wDiff.SplitRefine(text.newText, 'sentence');
+	wDiff.SplitRefine(text.oldText, 'sentence');
 
 	// calculate refined diff
-	wDiff.CalculateDiff(text);
+	wDiff.CalculateDiff(text, symbols, 'sentence');
 
 	// refine different sentences into words
-	wDiff.SplitRefine(text.newText, wDiff.regExpWord);
-	wDiff.SplitRefine(text.oldText, wDiff.regExpWord);
+	wDiff.SplitRefine(text.newText, 'word');
+	wDiff.SplitRefine(text.oldText, 'word');
 
 	// calculate refined diff information with recursion for unresolved gaps
-	wDiff.CalculateDiff(text, true);
+	wDiff.CalculateDiff(text, symbols, 'word', true);
 
 	// bubble up gaps
 	wDiff.BubbleUpGaps(text.newText, text.oldText);
@@ -489,7 +514,7 @@ wDiff.Diff = function (oldString, newString) {
 		wDiff.SplitRefineChars(text);
 
 		// calculate refined diff information with recursion for unresolved gaps
-		wDiff.CalculateDiff(text, true);
+		wDiff.CalculateDiff(text, symbols, 'character', true);
 	}
 
 	// bubble up gaps
@@ -517,14 +542,14 @@ wDiff.Diff = function (oldString, newString) {
 //   changes: text (text.newText or text.oldText): text.tokens list, text.first, text.last
 //   called from: wDiff.Diff()
 
-wDiff.Split = function (text, regExp, token) {
+wDiff.Split = function (text, level, token) {
 
 	var prev = null;
 	var next = null;
 	var current = text.tokens.length;
 	var first = current;
 	var string = '';
-
+	
 	// split full text or specified token
 	if (token === undefined) {
 		string = text.string;
@@ -538,7 +563,7 @@ wDiff.Split = function (text, regExp, token) {
 	// split text into tokens
 	var number = 0;
 	var regExpMatch;
-	while ( (regExpMatch = regExp.exec(string)) !== null) {
+	while ( (regExpMatch = wDiff.regExpSplit[level].exec(string)) !== null) {
 
 		// insert current item, link to previous
 		text.tokens[current] = {
@@ -547,7 +572,8 @@ wDiff.Split = function (text, regExp, token) {
 			next:    null,
 			link:    null,
 			number:  null,
-			parsed:  false
+			parsed:  false,
+			unique:  false
 		};
 		number ++;
 
@@ -832,8 +858,8 @@ wDiff.SplitRefineChars = function (text) {
 
 				// refine different words into chars
 				else {
-					wDiff.Split(text.newText, wDiff.regExpChar, i);
-					wDiff.Split(text.oldText, wDiff.regExpChar, j);
+					wDiff.Split(text.newText, 'character', i);
+					wDiff.Split(text.oldText, 'character', j);
 				}
 
 				// next list elements
@@ -930,23 +956,19 @@ wDiff.EnumerateTokens = function (text) {
 
 
 // wDiff.CalculateDiff: calculate diff information, can be called repeatedly during refining
-//   input: text, object containing text data and tokens
+//   input: text: object containing text data and tokens; level: 'paragraph', 'sentence', 'word', or 'character'
 //     optionally for recursive calls: newStart, newEnd, oldStart, oldEnd (tokens list indexes), recursionLevel
 //   changes: text.oldText/newText.tokens[].link, links corresponding tokens from old and new text
 //   steps:
 //     pass 1: parse new text into symbol table
 //     pass 2: parse old text into symbol table
-//     pass 3: connect unique tokens
+//     pass 3: connect unique matched tokens
 //     pass 4: connect adjacent identical tokens downwards
 //     pass 5: connect adjacent identical tokens upwards
 //     recursively diff still unresolved regions downwards
 //     recursively diff still unresolved regions upwards
 
-wDiff.CalculateDiff = function (text, recurse, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
-
-	// symbol (token) data
-	var symbol = [];
-	var symbols = {};
+wDiff.CalculateDiff = function (text, symbols, level, recurse, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 	// set defaults
 	if (newStart === undefined) { newStart = text.newText.first; }
@@ -954,6 +976,7 @@ wDiff.CalculateDiff = function (text, recurse, newStart, newEnd, oldStart, oldEn
 	if (oldStart === undefined) { oldStart = text.oldText.first; }
 	if (oldEnd === undefined) { oldEnd = text.oldText.last; }
 	if (recursionLevel === undefined) { recursionLevel = 0; }
+	var linked = false;
 
 	// limit recursion depth
 	if (recursionLevel > 10) {
@@ -968,30 +991,25 @@ wDiff.CalculateDiff = function (text, recurse, newStart, newEnd, oldStart, oldEn
 	var i = newStart;
 	while ( (i !== null) && (text.newText.tokens[i] !== null) ) {
 
-		// parse token only once during split refinement
-		if ( (text.newText.tokens[i].parsed === false) || (recursionLevel > 0) ) {
-			text.newText.tokens[i].parsed = true;
+		// add new entry to symbol table
+		var token = text.newText.tokens[i].token;
+		if (Object.prototype.hasOwnProperty.call(symbols.hash, token) === false) {
+			var current = symbols.token.length;
+			symbols.hash[token] = current;
+			symbols.token[current] = {
+				newCount: 1,
+				oldCount: 0,
+				newToken: i,
+				oldToken: null
+			};
+		}
 
-			// add new entry to symbol table
-			var token = text.newText.tokens[i].token;
-			if (Object.prototype.hasOwnProperty.call(symbols, token) === false) {
-				var current = symbol.length;
-				symbols[token] = current;
-				symbol[current] = {
-					newCount: 1,
-					oldCount: 0,
-					newToken: i,
-					oldToken: null
-				};
-			}
+		// or update existing entry
+		else {
 
-			// or update existing entry
-			else {
-
-				// increment token counter for new text
-				var hashToArray = symbols[token];
-				symbol[hashToArray].newCount ++;
-			}
+			// increment token counter for new text
+			var hashToArray = symbols.hash[token];
+			symbols.token[hashToArray].newCount ++;
 		}
 
 		// next list element
@@ -1009,33 +1027,28 @@ wDiff.CalculateDiff = function (text, recurse, newStart, newEnd, oldStart, oldEn
 	var j = oldStart;
 	while ( (j !== null) && (text.oldText.tokens[j] !== null) ) {
 
-		// parse token only once during split refinement
-		if ( (text.oldText.tokens[j].parsed === false) || (recursionLevel > 0) ) {
-			text.oldText.tokens[j].parsed = true;
+		// add new entry to symbol table
+		var token = text.oldText.tokens[j].token;
+		if (Object.prototype.hasOwnProperty.call(symbols.hash, token) === false) {
+			var current = symbols.token.length;
+			symbols.hash[token] = current;
+			symbols.token[current] = {
+				newCount: 0,
+				oldCount: 1,
+				newToken: null,
+				oldToken: j
+			};
+		}
 
-			// add new entry to symbol table
-			var token = text.oldText.tokens[j].token;
-			if (Object.prototype.hasOwnProperty.call(symbols, token) === false) {
-				var current = symbol.length;
-				symbols[token] = current;
-				symbol[current] = {
-					newCount: 0,
-					oldCount: 1,
-					newToken: null,
-					oldToken: j
-				};
-			}
+		// or update existing entry
+		else {
 
-			// or update existing entry
-			else {
+			// increment token counter for old text
+			var hashToArray = symbols.hash[token];
+			symbols.token[hashToArray].oldCount ++;
 
-				// increment token counter for old text
-				var hashToArray = symbols[token];
-				symbol[hashToArray].oldCount ++;
-
-				// add token number for old text
-				symbol[hashToArray].oldToken = j;
-			}
+			// add token number for old text
+			symbols.token[hashToArray].oldToken = j;
 		}
 
 		// next list element
@@ -1050,12 +1063,12 @@ wDiff.CalculateDiff = function (text, recurse, newStart, newEnd, oldStart, oldEn
 	//
 
 	// cycle trough symbol array
-	for (var i = 0; i < symbol.length; i ++) {
+	for (var i = 0; i < symbols.token.length; i ++) {
 
 		// find tokens in the symbol table that occur only once in both versions
-		if ( (symbol[i].newCount == 1) && (symbol[i].oldCount == 1) ) {
-			var newToken = symbol[i].newToken;
-			var oldToken = symbol[i].oldToken;
+		if ( (symbols.token[i].newCount == 1) && (symbols.token[i].oldCount == 1) ) {
+			var newToken = symbols.token[i].newToken;
+			var oldToken = symbols.token[i].oldToken;
 
 			// do not use spaces as unique markers
 			if (/^\s+$/.test(text.newText.tokens[newToken].token) === false) {
@@ -1064,6 +1077,11 @@ wDiff.CalculateDiff = function (text, recurse, newStart, newEnd, oldStart, oldEn
 				if (text.newText.tokens[newToken].link === null) {
 					text.newText.tokens[newToken].link = oldToken;
 					text.oldText.tokens[oldToken].link = newToken;
+					linked = true;
+					if ( (level != 'character') && (recursionLevel === 0) ) {
+						text.newText.tokens[newToken].unique = true;
+						text.oldText.tokens[oldToken].unique = true;
+					}
 				}
 			}
 		}
@@ -1074,195 +1092,201 @@ wDiff.CalculateDiff = function (text, recurse, newStart, newEnd, oldStart, oldEn
 	//
 
 	// cycle trough new text tokens list
-	var i = text.newText.first;
-	while (	(i !== null) && (text.newText.tokens[i] !== null) ) {
-		var iNext = text.newText.tokens[i].next;
-
-		// find already connected pairs
-		var j = text.newText.tokens[i].link;
-		if (j !== null) {
-			var jNext = text.oldText.tokens[j].next;
-
-			// check if the following tokens are not yet connected
-			if ( (iNext !== null) && (jNext !== null) ) {
-				if ( (text.newText.tokens[iNext].link === null) && (text.oldText.tokens[jNext].link === null) ) {
-
-					// connect if the following tokens are the same
-					if (text.newText.tokens[iNext].token == text.oldText.tokens[jNext].token) {
-						text.newText.tokens[iNext].link = jNext;
-						text.oldText.tokens[jNext].link = iNext;
-					}
-				}
-			}
-		}
-		i = iNext;
-	}
-
-	//
-	// pass 5: connect adjacent identical tokens upwards
-	//
-
-	// cycle trough new text tokens list
-	var i = text.newText.last;
-	while (	(i !== null) && (text.newText.tokens[i] !== null) ) {
-		var iNext = text.newText.tokens[i].prev;
-
-		// find already connected pairs
-		var j = text.newText.tokens[i].link;
-		if (j !== null) {
-			var jNext = text.oldText.tokens[j].prev;
-
-			// check if the preceeding tokens are not yet connected
-			if ( (iNext !== null) && (jNext !== null) ) {
-				if ( (text.newText.tokens[iNext].link === null) && (text.oldText.tokens[jNext].link === null) ) {
-
-				// connect if the preceeding tokens are the same
-					if (text.newText.tokens[iNext].token == text.oldText.tokens[jNext].token) {
-						text.newText.tokens[iNext].link = jNext;
-						text.oldText.tokens[jNext].link = iNext;
-					}
-				}
-			}
-		}
-		i = iNext;
-	}
-
-	// refine by recursively diffing unresolved regions caused by addition of common tokens around sequences of common tokens, only at word level split
-	if ( (recurse === true) && (wDiff.recursiveDiff === true) ) {
-
-		//
-		// recursively diff still unresolved regions downwards
-		//
-
-		// cycle trough new text tokens list
-		var i = newStart;
-		var j = oldStart;
-
+	if (linked === true) {
+		var i = text.newText.first;
 		while (	(i !== null) && (text.newText.tokens[i] !== null) ) {
+			var iNext = text.newText.tokens[i].next;
 
-			// get j from previous tokens match
-			var iPrev = text.newText.tokens[i].prev;
-			if (iPrev !== null) {
-				var jPrev = text.newText.tokens[iPrev].link;
-				if (jPrev !== null) {
-					j = text.oldText.tokens[jPrev].next;
-				}
-			}
+			// find already connected pairs
+			var j = text.newText.tokens[i].link;
+			if (j !== null) {
+				var jNext = text.oldText.tokens[j].next;
 
-			// check for the start of an unresolved sequence
-			if ( (j !== null) && (text.oldText.tokens[j] !== null) && (text.newText.tokens[i].link === null) && (text.oldText.tokens[j].link === null) ) {
+				// check if the following tokens are not yet connected
+				if ( (iNext !== null) && (jNext !== null) ) {
+					if ( (text.newText.tokens[iNext].link === null) && (text.oldText.tokens[jNext].link === null) ) {
 
-				// determine the limits of of the unresolved new sequence
-				var iStart = i;
-				var iEnd = null;
-				var iLength = 0;
-				var iNext = i;
-				while ( (iNext !== null) && (text.newText.tokens[iNext].link === null) ) {
-					iEnd = iNext;
-					iLength ++;
-					if (iEnd == newEnd) {
-						break;
-					}
-					iNext = text.newText.tokens[iNext].next;
-				}
-
-				// determine the limits of of the unresolved old sequence
-				var jStart = j;
-				var jEnd = null;
-				var jLength = 0;
-				var jNext = j;
-				while ( (jNext !== null) && (text.oldText.tokens[jNext].link === null) ) {
-					jEnd = jNext;
-					jLength ++;
-					if (jEnd == oldEnd) {
-						break;
-					}
-					jNext = text.oldText.tokens[jNext].next;
-				}
-
-				// recursively diff the unresolved sequence
-				if ( (iLength > 0) && (jLength > 0) ) {
-					if ( (iLength > 1) || (jLength > 1) ) {
-						if ( (iStart != newStart) || (iEnd != newEnd) || (jStart != oldStart) || (jEnd != oldEnd) ) {
-							wDiff.CalculateDiff(text, true, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
+						// connect if the following tokens are the same
+						if (text.newText.tokens[iNext].token == text.oldText.tokens[jNext].token) {
+							text.newText.tokens[iNext].link = jNext;
+							text.oldText.tokens[jNext].link = iNext;
 						}
 					}
 				}
-				i = iEnd;
 			}
-
-			// next list element
-			if (i == newEnd) {
-				break;
-			}
-			i = text.newText.tokens[i].next;
+			i = iNext;
 		}
 
 		//
-		// recursively diff still unresolved regions upwards
+		// pass 5: connect adjacent identical tokens upwards
 		//
 
 		// cycle trough new text tokens list
-		var i = newEnd;
-		var j = oldEnd;
+		var i = text.newText.last;
 		while (	(i !== null) && (text.newText.tokens[i] !== null) ) {
+			var iNext = text.newText.tokens[i].prev;
 
-			// get j from next matched tokens
-			var iPrev = text.newText.tokens[i].next;
-			if (iPrev !== null) {
-				var jPrev = text.newText.tokens[iPrev].link;
-				if (jPrev !== null) {
-					j = text.oldText.tokens[jPrev].prev;
-				}
-			}
+			// find already connected pairs
+			var j = text.newText.tokens[i].link;
+			if (j !== null) {
+				var jNext = text.oldText.tokens[j].prev;
 
-			// check for the start of an unresolved sequence
-			if ( (j !== null) && (text.oldText.tokens[j] !== null) && (text.newText.tokens[i].link === null) && (text.oldText.tokens[j].link === null) ) {
+				// check if the preceeding tokens are not yet connected
+				if ( (iNext !== null) && (jNext !== null) ) {
+					if ( (text.newText.tokens[iNext].link === null) && (text.oldText.tokens[jNext].link === null) ) {
 
-				// determine the limits of of the unresolved new sequence
-				var iStart = null;
-				var iEnd = i;
-				var iLength = 0;
-				var iNext = i;
-				while ( (iNext !== null) && (text.newText.tokens[iNext].link === null) ) {
-					iStart = iNext;
-					iLength ++;
-					if (iStart == newStart) {
-						break;
-					}
-					iNext = text.newText.tokens[iNext].prev;
-				}
-
-				// determine the limits of of the unresolved old sequence
-				var jStart = null;
-				var jEnd = j;
-				var jLength = 0;
-				var jNext = j;
-				while ( (jNext !== null) && (text.oldText.tokens[jNext].link === null) ) {
-					jStart = jNext;
-					jLength ++;
-					if (jStart == oldStart) {
-						break;
-					}
-					jNext = text.oldText.tokens[jNext].prev;
-				}
-
-				// recursively diff the unresolved sequence
-				if ( (iLength > 0) && (jLength > 0) ) {
-					if ( (iLength > 1) || (jLength > 1) ) {
-						if ( (iStart != newStart) || (iEnd != newEnd) || (jStart != oldStart) || (jEnd != oldEnd) ) {
-							wDiff.CalculateDiff(text, true, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
+					// connect if the preceeding tokens are the same
+						if (text.newText.tokens[iNext].token == text.oldText.tokens[jNext].token) {
+							text.newText.tokens[iNext].link = jNext;
+							text.oldText.tokens[jNext].link = iNext;
 						}
 					}
 				}
-				i = iStart;
+			}
+			i = iNext;
+		}
+
+		// refine by recursively diffing unresolved regions caused by addition of common tokens around sequences of common tokens, only at word level split
+		if ( (recurse === true) && (wDiff.recursiveDiff === true) ) {
+
+			//
+			// recursively diff still unresolved regions downwards
+			//
+
+			// cycle trough new text tokens list
+			var i = newStart;
+			var j = oldStart;
+
+			while (	(i !== null) && (text.newText.tokens[i] !== null) ) {
+
+				// get j from previous tokens match
+				var iPrev = text.newText.tokens[i].prev;
+				if (iPrev !== null) {
+					var jPrev = text.newText.tokens[iPrev].link;
+					if (jPrev !== null) {
+						j = text.oldText.tokens[jPrev].next;
+					}
+				}
+
+				// check for the start of an unresolved sequence
+				if ( (j !== null) && (text.oldText.tokens[j] !== null) && (text.newText.tokens[i].link === null) && (text.oldText.tokens[j].link === null) ) {
+
+					// determine the limits of of the unresolved new sequence
+					var iStart = i;
+					var iEnd = null;
+					var iLength = 0;
+					var iNext = i;
+					while ( (iNext !== null) && (text.newText.tokens[iNext].link === null) ) {
+						iEnd = iNext;
+						iLength ++;
+						if (iEnd == newEnd) {
+							break;
+						}
+						iNext = text.newText.tokens[iNext].next;
+					}
+
+					// determine the limits of of the unresolved old sequence
+					var jStart = j;
+					var jEnd = null;
+					var jLength = 0;
+					var jNext = j;
+					while ( (jNext !== null) && (text.oldText.tokens[jNext].link === null) ) {
+						jEnd = jNext;
+						jLength ++;
+						if (jEnd == oldEnd) {
+							break;
+						}
+						jNext = text.oldText.tokens[jNext].next;
+					}
+
+					// recursively diff the unresolved sequence
+					if ( (iLength > 1) || (jLength > 1) ) {
+		
+						// new symbols object for sub-region
+						var symbolsRecurse = {
+							token: [],
+							hash:  {}
+						};
+						wDiff.CalculateDiff(text, symbolsRecurse, level, true, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
+					}
+					i = iEnd;
+				}
+
+				// next list element
+				if (i == newEnd) {
+					break;
+				}
+				i = text.newText.tokens[i].next;
 			}
 
-			// next list element
-			if (i == newStart) {
-				break;
+			//
+			// recursively diff still unresolved regions upwards
+			//
+
+			// cycle trough new text tokens list
+			var i = newEnd;
+			var j = oldEnd;
+			while (	(i !== null) && (text.newText.tokens[i] !== null) ) {
+
+				// get j from next matched tokens
+				var iPrev = text.newText.tokens[i].next;
+				if (iPrev !== null) {
+					var jPrev = text.newText.tokens[iPrev].link;
+					if (jPrev !== null) {
+						j = text.oldText.tokens[jPrev].prev;
+					}
+				}
+
+				// check for the start of an unresolved sequence
+				if ( (j !== null) && (text.oldText.tokens[j] !== null) && (text.newText.tokens[i].link === null) && (text.oldText.tokens[j].link === null) ) {
+
+					// determine the limits of of the unresolved new sequence
+					var iStart = null;
+					var iEnd = i;
+					var iLength = 0;
+					var iNext = i;
+					while ( (iNext !== null) && (text.newText.tokens[iNext].link === null) ) {
+						iStart = iNext;
+						iLength ++;
+						if (iStart == newStart) {
+							break;
+						}
+						iNext = text.newText.tokens[iNext].prev;
+					}
+				
+					// determine the limits of of the unresolved old sequence
+					var jStart = null;
+					var jEnd = j;
+					var jLength = 0;
+					var jNext = j;
+					while ( (jNext !== null) && (text.oldText.tokens[jNext].link === null) ) {
+						jStart = jNext;
+						jLength ++;
+						if (jStart == oldStart) {
+							break;
+						}
+						jNext = text.oldText.tokens[jNext].prev;
+					}
+
+					// recursively diff the unresolved sequence
+					if ( (iLength > 1) || (jLength > 1) ) {
+						
+						// new symbols object for sub-region
+						var symbolsRecurse = {
+							token: [],
+							hash:  {}
+						};
+						wDiff.CalculateDiff(text, symbolsRecurse, level, true, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
+					}
+					i = iStart;
+				}
+
+				// next list element
+				if (i == newStart) {
+					break;
+				}
+				i = text.newText.tokens[i].prev;
 			}
-			i = text.newText.tokens[i].prev;
 		}
 	}
 	return;
@@ -1303,21 +1327,30 @@ wDiff.DetectBlocks = function (text, blocks, groups) {
 	// set longest sequence of increasing groups in sections as fixed (not moved)
 	wDiff.SetFixed(blocks, groups, sections);
 
-	// convert groups to insertions/deletions if maximal block length is too short
-	if ( (wDiff.blockMinLength > 0) && (wDiff.UnlinkBlocks(text, blocks, groups) === true) ) {
-
-		// repeat from start after conversion to insertions/deletions
-		wDiff.GetSameBlocks(text, blocks);
-		wDiff.GetSections(blocks, sections);
-		wDiff.GetGroups(blocks, groups);
-		wDiff.SetFixed(blocks, groups, sections);
-	}
-
 	// collect deletion ('del') blocks from old text
 	wDiff.GetDelBlocks(text, blocks);
 
 	// position 'del' blocks into new text order
 	wDiff.PositionDelBlocks(blocks);
+
+	// sort blocks by new text token number and update groups
+	wDiff.SortBlocks(blocks, groups);
+
+	
+	// convert groups to insertions/deletions if maximal block length is too short
+	if (wDiff.blockMinLength > 0) {
+		var unlinked = wDiff.UnlinkBlocks(text, blocks, groups);
+
+		// repeat from start after conversion
+		if (unlinked === true) {
+			wDiff.GetSameBlocks(text, blocks);
+			wDiff.GetSections(blocks, sections);
+			wDiff.GetGroups(blocks, groups);
+			wDiff.SetFixed(blocks, groups, sections);
+			wDiff.GetDelBlocks(text, blocks);
+			wDiff.PositionDelBlocks(blocks);
+		}
+	}
 
 	// collect insertion ('ins') blocks from new text
 	wDiff.GetInsBlocks(text, blocks);
@@ -1368,11 +1401,13 @@ wDiff.GetSameBlocks = function (text, blocks) {
 
 			// detect matching blocks ('same')
 			var count = 0;
+			var unique = false;
 			var chars = 0;
 			var string = '';
 			while ( (i !== null) && (j !== null) && (text.oldText.tokens[j].link == i) ) {
 				var token = text.oldText.tokens[j].token;
 				count ++;
+				unique = unique || text.newText.tokens[i].unique;
 				chars += token.length;
 				string += token;
 				i = text.newText.tokens[i].next;
@@ -1387,6 +1422,7 @@ wDiff.GetSameBlocks = function (text, blocks) {
 				newNumber: text.newText.tokens[iStart].number,
 				oldStart:  jStart,
 				count:     count,
+				unique:    unique,
 				words:     wDiff.WordCount(string),
 				chars:     chars,
 				type:      'same',
@@ -1484,6 +1520,7 @@ wDiff.GetGroups = function (blocks, groups) {
 		// get word and char count of block
 		var words = wDiff.WordCount(blocks[block].string);
 		var maxWords = words;
+		var unique = false;
 		var chars = blocks[block].chars;
 
 		// check right
@@ -1499,6 +1536,7 @@ wDiff.GetGroups = function (blocks, groups) {
 			if (blocks[i].words > maxWords) {
 				maxWords = blocks[i].words;
 			}
+			unique = unique || blocks[i].unique;
 			words += blocks[i].words;
 			chars += blocks[i].chars;
 			groupEnd = i;
@@ -1524,6 +1562,7 @@ wDiff.GetGroups = function (blocks, groups) {
 				oldNumber:  blocks[groupStart].oldNumber,
 				blockStart: groupStart,
 				blockEnd:   groupEnd,
+				unique:     unique,
 				maxWords:   maxWords,
 				words:      words,
 				chars:      chars,
@@ -1535,76 +1574,6 @@ wDiff.GetGroups = function (blocks, groups) {
 			});
 			block = groupEnd;
 		}
-	}
-	return;
-};
-
-
-// wDiff.UnlinkBlocks: convert 'same' blocks in groups of continuous old text blocks into 'ins'/'del' pairs if too short
-//   called from: DetectBlocks()
-//   changes: text.newText/oldText[].link
-//   returns: true if text tokens were unlinked
-
-wDiff.UnlinkBlocks = function (text, blocks, groups) {
-
-	var unlinked = false;
-
-	// cycle through groups
-	for (var group = 0; group < groups.length; group ++) {
-		if (groups[group].fixed === false) {
-			var blockStart = groups[group].blockStart;
-			var blockEnd = groups[group].blockEnd;
-
-			// unlink whole group if no block is at least blockMinLength words long
-			if (groups[group].maxWords < wDiff.blockMinLength) {
-				for (var block = blockStart; block <= blockEnd; block ++) {
-					wDiff.UnlinkSingleBlock(blocks[block], text);
-					unlinked = true;
-				}
-			}
-
-			// unlink border blocks without words/blanks
-			else {
-
-				// unlink start blocks of 0 words/newlines
-				for (var block = blockStart; block <= blockEnd; block ++) {
-					if ( (blocks[block].words !== 0) || (blocks[block].string == '\n') ) {
-						break;
-					}
-					wDiff.UnlinkSingleBlock(blocks[block], text);
-					unlinked = true;
-					blockStart = block;
-				}
-
-				// unlink end blocks of 0 words/newlines
-				for (var block = blockEnd; block > blockStart; block --) {
-					if ( (blocks[block].words !== 0) || (blocks[block].string == '\n') ) {
-						break;
-					}
-					wDiff.UnlinkSingleBlock(blocks[block], text);
-					unlinked = true;
-				}
-			}
-		}
-	}
-	return unlinked;
-};
-
-
-// wDiff.UnlinkBlock: un-link text tokens of block, converting them into 'ins'/'del' pairs
-//   called from: wDiff.UnlinkBlocks()
-//   changes: text.newText/oldText[].link
-
-wDiff.UnlinkSingleBlock = function (block, text) {
-
-	// cycle through old text
-	var j = block.oldStart;
-	for (var count = 0; count < block.count; count ++) {
-
-		// unlink tokens
-		text.newText.tokens[ text.oldText.tokens[j].link ].link = null;
-		text.oldText.tokens[j].link = null;
-		j = text.oldText.tokens[j].next;
 	}
 	return;
 };
@@ -1737,6 +1706,7 @@ wDiff.GetDelBlocks = function (text, blocks) {
 				newNumber: null,
 				oldStart:  oldStart,
 				count:     count,
+				unique:    false,
 				words:     null,
 				chars:     null,
 				type:      'del',
@@ -1839,6 +1809,88 @@ wDiff.PositionDelBlocks = function (blocks) {
 };
 
 
+// wDiff.UnlinkBlocks: convert 'same' blocks in groups into 'ins'/'del' pairs if too short
+//   called from: DetectBlocks()
+//   changes: text.newText/oldText[].link
+//   returns: true if text tokens were unlinked
+
+wDiff.UnlinkBlocks = function (text, blocks, groups) {
+
+	var unlinked = false;
+
+	// cycle through groups
+	for (var group = 0; group < groups.length; group ++) {
+		var blockStart = groups[group].blockStart;
+		var blockEnd = groups[group].blockEnd;
+		
+		// no block in group is at least blockMinLength words long
+		if (groups[group].maxWords < wDiff.blockMinLength) {
+
+			// unlink whole moved group if it contains no unique matched token
+			if ( (groups[group].fixed === false) && (groups[group].unique === false) ) {
+				for (var block = blockStart; block <= blockEnd; block ++) {
+					if (blocks[block].type == 'same') {
+						wDiff.UnlinkSingleBlock(blocks[block], text);
+						unlinked = true;
+					}
+				}
+			}
+
+			// unlink block flanks
+			else {
+
+				// unlink from start if preceded by 'del'
+				for (var block = blockStart; block <= blockEnd; block ++) {
+					if ( (block > 0) && (blocks[block - 1].type == 'del') && (blocks[block].type == 'same') ) {
+						
+						// stop unlinking if more than one word or a unique word
+						if ( (blocks[block].words > 1) || ( (blocks[block].words == 1) && (blocks[block].unique === true) ) ) {
+							break;
+						}
+						wDiff.UnlinkSingleBlock(blocks[block], text);
+						unlinked = true;
+						blockStart = block;
+					}
+				}
+
+				// unlink from end if followed by 'del'
+				for (var block = blockEnd; block > blockStart; block --) {
+					if ( (blockEnd < blocks.length - 1) && (blocks[block + 1].type == 'del') && (blocks[block].type == 'same') ) {
+						
+						// stop unlinking if more than one word or a unique word
+						if ( (blocks[block].words > 1) || ( (blocks[block].words == 1) && (blocks[block].unique === true) ) ) {
+							break;
+						}
+						wDiff.UnlinkSingleBlock(blocks[block], text);
+						unlinked = true;
+					}
+				}
+			}
+		}
+	}
+	return unlinked;
+};
+
+
+// wDiff.UnlinkBlock: un-link text tokens of single block, converting them into 'ins'/'del' pairs
+//   called from: wDiff.UnlinkBlocks()
+//   changes: text.newText/oldText[].link
+
+wDiff.UnlinkSingleBlock = function (block, text) {
+
+	// cycle through old text
+	var j = block.oldStart;
+	for (var count = 0; count < block.count; count ++) {
+
+		// unlink tokens
+		text.newText.tokens[ text.oldText.tokens[j].link ].link = null;
+		text.oldText.tokens[j].link = null;
+		j = text.oldText.tokens[j].next;
+	}
+	return;
+};
+
+
 // wDiff.GetInsBlocks: collect insertion ('ins') blocks from new text
 //   called from: DetectBlocks()
 //   changes: blocks
@@ -1873,6 +1925,7 @@ wDiff.GetInsBlocks = function (text, blocks) {
 				newNumber: text.newText.tokens[iStart].number,
 				oldStart:  null,
 				count:     count,
+				unique:    false,
 				words:     null,
 				chars:     null,
 				type:      'ins',
@@ -1947,6 +2000,7 @@ wDiff.SetInsDelGroups = function (blocks, groups) {
 				oldNumber:  blocks[block].oldNumber,
 				blockStart: block,
 				blockEnd:   block,
+				unique:     false,
 				maxWords:   null,
 				words:      null,
 				chars:      null,
@@ -2117,7 +2171,6 @@ wDiff.AssembleDiff = function (text, blocks, groups) {
 
 	// cycle through groups
 	for (var group = 0; group < groups.length; group ++) {
-		var fixed = groups[group].fixed;
 		var color = groups[group].color;
 		var blockStart = groups[group].blockStart;
 		var blockEnd = groups[group].blockEnd;
@@ -2357,8 +2410,8 @@ wDiff.ShortenOutput = function (html) {
 
 	// scan for diff html tags
 	var regExpDiff = /<\w+\b[^>]*\bclass="[^">]*?\bwDiff(MarkLeft|MarkRight|BlockLeft|BlockRight|Delete|Insert)\b[^">]*"[^>]*>(.|\n)*?<!--wDiff\1-->/g;
-	var tagStart = [];
-	var tagEnd = [];
+	var tagsStart = [];
+	var tagsEnd = [];
 	var i = 0;
 	var regExpMatch;
 
@@ -2366,123 +2419,144 @@ wDiff.ShortenOutput = function (html) {
 	while ( (regExpMatch = regExpDiff.exec(html)) !== null ) {
 
 		// combine consecutive diff tags
-		if ( (i > 0) && (tagEnd[i - 1] == regExpMatch.index) ) {
-			tagEnd[i - 1] = regExpMatch.index + regExpMatch[0].length;
+		if ( (i > 0) && (tagsEnd[i - 1] == regExpMatch.index) ) {
+			tagsEnd[i - 1] = regExpMatch.index + regExpMatch[0].length;
 		}
 		else {
-			tagStart[i] = regExpMatch.index;
-			tagEnd[i] = regExpMatch.index + regExpMatch[0].length;
+			tagsStart[i] = regExpMatch.index;
+			tagsEnd[i] = regExpMatch.index + regExpMatch[0].length;
 			i ++;
 		}
 	}
 
 	// no diff tags detected
-	if (tagStart.length === 0) {
+	if (tagsStart.length === 0) {
 		return wDiff.htmlNoChange;
 	}
 
 	// define regexps
-	var regExpHeading = /\n=+.+?=+ *\n|\n\{\||\n\|\}/g;
-	var regExpParagraph = /\n\n+/g;
-	var regExpLine = /\n+/g;
+	var regExpLine = /^(\n+|.)|(\n+|.)$|\n+/g;
+	var regExpHeading = /(^|\n)(<[^>]+>)*(==+.+?==+|\{\||\|\}).*?\n?/g;
+	var regExpParagraph = /^(\n\n+|.)|(\n\n+|.)$|\n\n+/g;
 	var regExpBlank = /(<[^>]+>)*\s+/g;
 
+	// get line positions
+	var regExpMatch;
+	var lines = [];
+	while ( (regExpMatch = regExpLine.exec(html)) !== null) {
+		lines.push(regExpMatch.index);
+	}
+	
+	// get heading positions
+	var headings = [];
+	var headingsEnd = [];
+	while ( (regExpMatch = regExpHeading.exec(html)) !== null ) {
+		headings.push(regExpMatch.index);
+		headingsEnd.push(regExpMatch.index + regExpMatch[0].length);
+	}
+
+	// get paragraph positions
+	var paragraphs = [];
+	while ( (regExpMatch = regExpParagraph.exec(html)) !== null ) {
+		paragraphs.push(regExpMatch.index);
+	}
+
 	// determine fragment border positions around diff tags
+	var lineMaxBefore = 0;
+	var headingBefore = 0;
+	var paragraphBefore = 0;
+	var lineBefore = 0;
+
+	var lineMaxAfter = 0;
+	var headingAfter = 0;
+	var paragraphAfter = 0;
+	var lineAfter = 0;
+
 	var rangeStart = [];
 	var rangeEnd = [];
 	var rangeStartType = [];
 	var rangeEndType = [];
 
-	// get line break positions
-	var lineBreaks = [];
-	var pos = 0;
-	do {
-		lineBreaks.push(pos);
-		pos = html.indexOf('\n', pos + 1);
-	}	while (pos != -1);
-	lineBreaks.push(html.length);
-
 	// cycle through diff tag start positions
-	for (var i = 0; i < tagStart.length; i ++) {
-		var regExpMatch;
+	for (var i = 0; i < tagsStart.length; i ++) {
+		var tagStart = tagsStart[i];
+		var tagEnd = tagsEnd[i];
 
 		// maximal lines to search before diff tag
 		var rangeStartMin = 0;
-		for (var j = 0; j < lineBreaks.length - 1; j ++) {
-			if (tagStart[i] < lineBreaks[j + 1]) {
-				if (j >= wDiff.linesBeforeMax) {
-					rangeStartMin = lineBreaks[j - wDiff.linesBeforeMax];
+		for (var j = lineMaxBefore; j < lines.length - 1; j ++) {
+			if (tagStart < lines[j + 1]) {
+				if (j - wDiff.linesBeforeMax >= 0) {
+					rangeStartMin = lines[j - wDiff.linesBeforeMax];
 				}
+				lineMaxBefore = j;
 				break;
 			}
 		}
 
 		// find last heading before diff tag
-		var lastPos = tagStart[i] - wDiff.headingBefore;
-		if (lastPos < rangeStartMin) {
-			lastPos = rangeStartMin;
-		}
-		regExpHeading.lastIndex = lastPos;
-		while ( (regExpMatch = regExpHeading.exec(html)) !== null ) {
-			if (regExpMatch.index > tagStart[i]) {
-				break;
+		if (rangeStart[i] === undefined) {
+			for (var j = headingBefore; j < headings.length - 1; j ++) {
+				if (headings[j + 1] > tagStart) {
+					if ( (headings[j] > tagStart - wDiff.headingBefore) && (headings[j] > rangeStartMin) ) {
+						rangeStart[i] = headings[j];
+						rangeStartType[i] = 'heading';
+						headingBefore = j;
+					}
+					break;
+				}
 			}
-			rangeStart[i] = regExpMatch.index;
-			rangeStartType[i] = 'heading';
 		}
 
 		// find last paragraph before diff tag
 		if (rangeStart[i] === undefined) {
-			lastPos = tagStart[i] - wDiff.paragraphBefore;
-			if (lastPos < rangeStartMin) {
-				lastPos = rangeStartMin;
-			}
-			regExpParagraph.lastIndex = lastPos;
-			while ( (regExpMatch = regExpParagraph.exec(html)) !== null) {
-				if (regExpMatch.index > tagStart[i]) {
+			for (var j = paragraphBefore; j < paragraphs.length - 1; j ++) {
+				if (paragraphs[j + 1] > tagStart - wDiff.paragraphBeforeMin) {
+					if ( (paragraphs[j] > tagStart - wDiff.paragraphBeforeMax) && (paragraphs[j] > rangeStartMin) ) {
+						rangeStart[i] = paragraphs[j];
+						rangeStartType[i] = 'paragraph';
+						paragraphBefore = j;
+					}
 					break;
 				}
-				rangeStart[i] = regExpMatch.index;
-				rangeStartType[i] = 'paragraph';
 			}
 		}
 
 		// find last line break before diff tag
 		if (rangeStart[i] === undefined) {
-			lastPos = tagStart[i] - wDiff.lineBeforeMax;
-			if (lastPos < rangeStartMin) {
-				lastPos = rangeStartMin;
-			}
-			regExpLine.lastIndex = lastPos;
-			while ( (regExpMatch = regExpLine.exec(html)) !== null ) {
-				if (regExpMatch.index > tagStart[i] - wDiff.lineBeforeMin) {
+			for (var j = lineBefore; j < lines.length - 1; j ++) {
+				if (lines[j + 1] > tagStart - wDiff.lineBeforeMin) {
+					if ( (lines[j] > tagStart - wDiff.lineBeforeMax) && (lines[j] > rangeStartMin) ) {
+						rangeStart[i] = lines[j];
+						rangeStartType[i] = 'line';
+						lineBefore = j;
+					}
 					break;
 				}
-				rangeStart[i] = regExpMatch.index;
-				rangeStartType[i] = 'line';
 			}
 		}
 
 		// find last blank before diff tag
 		if (rangeStart[i] === undefined) {
-			lastPos = tagStart[i] - wDiff.blankBeforeMax;
+			var lastPos = tagStart - wDiff.blankBeforeMax;
 			if (lastPos < rangeStartMin) {
 				lastPos = rangeStartMin;
 			}
 			regExpBlank.lastIndex = lastPos;
 			while ( (regExpMatch = regExpBlank.exec(html)) !== null ) {
-				if (regExpMatch.index > tagStart[i] - wDiff.blankBeforeMin) {
+				if (regExpMatch.index > tagStart - wDiff.blankBeforeMin) {
+					rangeStart[i] = lastPos;
+					rangeStartType[i] = 'blank';
 					break;
 				}
-				rangeStart[i] = regExpMatch.index;
-				rangeStartType[i] = 'blank';
+				lastPos = regExpMatch.index;
 			}
 		}
 
 		// fixed number of chars before diff tag
 		if (rangeStart[i] === undefined) {
-			if (rangeStart[i] > rangeStartMin) {
-				rangeStart[i] = tagStart[i] - wDiff.charsBefore;
+			if (tagStart - wDiff.charsBefore > rangeStartMin) {
+				rangeStart[i] = tagStart - wDiff.charsBefore;
 				rangeStartType[i] = 'chars';
 			}
 		}
@@ -2495,53 +2569,63 @@ wDiff.ShortenOutput = function (html) {
 
 		// maximal lines to search after diff tag
 		var rangeEndMax = html.length;
-		var pos = tagEnd[i];
-		for (var j = 0; j < wDiff.linesAfterMax; j ++) {
-			pos = html.indexOf('\n', pos + 1);
-			if (pos == -1) {
-				rangeEndMax = html.length;
+		for (var j = lineMaxAfter; j < lines.length; j ++) {
+			if (lines[j] > tagEnd) {
+				if (j + wDiff.linesAfterMax < lines.length) {
+					rangeEndMax = lines[j + wDiff.linesAfterMax];
+				}
+				lineMaxAfter = j;
 				break;
 			}
-			rangeEndMax = pos;
 		}
 
 		// find first heading after diff tag
-		regExpHeading.lastIndex = tagEnd[i];
-		if ( (regExpMatch = regExpHeading.exec(html)) !== null ) {
-			if ( (regExpMatch.index < tagEnd[i] + wDiff.headingAfter) && (regExpMatch.index < rangeEndMax) ) {
-				rangeEnd[i] = regExpMatch.index + regExpMatch[0].length;
-				rangeEndType[i] = 'heading';
+		if (rangeEnd[i] === undefined) {
+			for (var j = headingAfter; j < headingsEnd.length; j ++) {
+				if (headingsEnd[j] > tagEnd) {
+					if ( (headingsEnd[j] < tagEnd + wDiff.headingAfter) && (headingsEnd[j] < rangeEndMax) ) {
+						rangeEnd[i] = headingsEnd[j];
+						rangeEndType[i] = 'heading';
+						paragraphAfter = j;
+					}
+					break;
+				}
 			}
 		}
 
 		// find first paragraph after diff tag
 		if (rangeEnd[i] === undefined) {
-			regExpParagraph.lastIndex = tagEnd[i];
-			if ( (regExpMatch = regExpParagraph.exec(html)) !== null ) {
-				if ( (regExpMatch.index < tagEnd[i] + wDiff.paragraphAfter) && (regExpMatch.index < rangeEndMax) ) {
-					rangeEnd[i] = regExpMatch.index;
-					rangeEndType[i] = 'paragraph';
+			for (var j = paragraphAfter; j < paragraphs.length; j ++) {
+				if (paragraphs[j] > tagEnd + wDiff.paragraphAfterMin) {
+					if ( (paragraphs[j] < tagEnd + wDiff.paragraphAfterMax) && (paragraphs[j] < rangeEndMax) ) {
+						rangeEnd[i] = paragraphs[j];
+						rangeEndType[i] = 'paragraph';
+						paragraphAfter = j;
+					}
+					break;
 				}
 			}
 		}
 
 		// find first line break after diff tag
 		if (rangeEnd[i] === undefined) {
-			regExpLine.lastIndex = tagEnd[i] + wDiff.lineAfterMin;
-			if ( (regExpMatch = regExpLine.exec(html)) !== null ) {
-				if ( (regExpMatch.index < tagEnd[i] + wDiff.lineAfterMax) && (regExpMatch.index < rangeEndMax) ) {
-					rangeEnd[i] = regExpMatch.index;
-					rangeEndType[i] = 'break';
+			for (var j = lineAfter; j < lines.length; j ++) {
+				if (lines[j] > tagEnd + wDiff.lineAfterMin) {
+					if ( (lines[j] < tagEnd + wDiff.lineAfterMax) && (lines[j] < rangeEndMax) ) {
+						rangeEnd[i] = lines[j];
+						rangeEndType[i] = 'line';
+						lineAfter = j;
+					}
+					break;
 				}
 			}
 		}
 
-
 		// find blank after diff tag
 		if (rangeEnd[i] === undefined) {
-			regExpBlank.lastIndex = tagEnd[i] + wDiff.blankAfterMin;
+			regExpBlank.lastIndex = tagEnd + wDiff.blankAfterMin;
 			if ( (regExpMatch = regExpBlank.exec(html)) !== null ) {
-				if ( (regExpMatch.index < tagEnd[i] + wDiff.blankAfterMax) && (regExpMatch.index < rangeEndMax) ) {
+				if ( (regExpMatch.index < tagEnd + wDiff.blankAfterMax) && (regExpMatch.index < rangeEndMax) ) {
 					rangeEnd[i] = regExpMatch.index;
 					rangeEndType[i] = 'blank';
 				}
@@ -2550,8 +2634,8 @@ wDiff.ShortenOutput = function (html) {
 
 		// fixed number of chars after diff tag
 		if (rangeEnd[i] === undefined) {
-			if (rangeEnd[i] < rangeEndMax) {
-				rangeEnd[i] = tagEnd[i] + wDiff.charsAfter;
+			if (tagEnd + wDiff.charsAfter < rangeEndMax) {
+				rangeEnd[i] = tagEnd + wDiff.charsAfter;
 				rangeEndType[i] = 'chars';
 			}
 		}
@@ -2710,9 +2794,9 @@ wDiff.DebugText = function (text) {
 //
 
 wDiff.DebugBlocks = function (blocks) {
-	var dump = '\ni \toldBl \tnewBl \toldNm \tnewNm \toldSt \tcount \twords \tchars \ttype \tsect \tgroup \tfixed \tstring\n';
+	var dump = '\ni \toldBl \tnewBl \toldNm \tnewNm \toldSt \tcount \tuniq \twords \tchars \ttype \tsect \tgroup \tfixed \tstring\n';
 	for (var i = 0; i < blocks.length; i ++) {
-		dump += i + ' \t' + blocks[i].oldBlock + ' \t' + blocks[i].newBlock + ' \t' + blocks[i].oldNumber + ' \t' + blocks[i].newNumber + ' \t' + blocks[i].oldStart + ' \t' + blocks[i].count + ' \t' + blocks[i].words + ' \t' + blocks[i].chars + ' \t' + blocks[i].type + ' \t' + blocks[i].section + ' \t' + blocks[i].group + ' \t' + blocks[i].fixed + ' \t' + wDiff.DebugShortenString(blocks[i].string) + '\n';
+		dump += i + ' \t' + blocks[i].oldBlock + ' \t' + blocks[i].newBlock + ' \t' + blocks[i].oldNumber + ' \t' + blocks[i].newNumber + ' \t' + blocks[i].oldStart + ' \t' + blocks[i].count + ' \t' + blocks[i].unique + ' \t' + blocks[i].words + ' \t' + blocks[i].chars + ' \t' + blocks[i].type + ' \t' + blocks[i].section + ' \t' + blocks[i].group + ' \t' + blocks[i].fixed + ' \t' + wDiff.DebugShortenString(blocks[i].string) + '\n';
 	}
 	return dump;
 };
@@ -2723,9 +2807,9 @@ wDiff.DebugBlocks = function (blocks) {
 //
 
 wDiff.DebugGroups = function (groups) {
-	var dump = '\ni \tblSta \tblEnd \tmaxWo \twords \tchars \tfixed \toldNm \tmFrom \tcolor \tmoved \tdiff\n';
+	var dump = '\ni \tblSta \tblEnd \tuniq \tmaxWo \twords \tchars \tfixed \toldNm \tmFrom \tcolor \tmoved \tdiff\n';
 	for (var i = 0; i < groups.length; i ++) {
-		dump += i + ' \t' + groups[i].blockStart + ' \t' + groups[i].blockEnd + ' \t' + groups[i].maxWords + ' \t' + groups[i].words + ' \t' + groups[i].chars + ' \t' + groups[i].fixed + ' \t' + groups[i].oldNumber + ' \t' + groups[i].movedFrom + ' \t' + groups[i].color + ' \t' + groups[i].moved.toString() + ' \t' + wDiff.DebugShortenString(groups[i].diff) + '\n';
+		dump += i + ' \t' + groups[i].blockStart + ' \t' + groups[i].blockEnd + ' \t' + groups[i].unique + ' \t' + groups[i].maxWords + ' \t' + groups[i].words + ' \t' + groups[i].chars + ' \t' + groups[i].fixed + ' \t' + groups[i].oldNumber + ' \t' + groups[i].movedFrom + ' \t' + groups[i].color + ' \t' + groups[i].moved.toString() + ' \t' + wDiff.DebugShortenString(groups[i].diff) + '\n';
 	}
 	return dump;
 };
