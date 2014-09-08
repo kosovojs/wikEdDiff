@@ -2,7 +2,7 @@
 
 // ==UserScript==
 // @name        wDiff
-// @version     1.0.10
+// @version     1.0.11
 // @date        September 08, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
@@ -898,28 +898,11 @@ wDiff.BubbleUpGaps = function (text, textLinked) {
 		// find gap end
 		else if ( (gapStart !== null) && (text.tokens[i].link !== null) ) {
 
-			// bubble up, stop at line breaks
-			var front = text.tokens[gapStart].prev;
-			var back = text.tokens[i].prev;
+			// bubble down as deep as possible
+			var front = text.tokens[gapStart].next;
+			var back = text.tokens[i].next;
 			while (
-				(front !== null) && (back !== null) && (wDiff.regExpBubbleStop.test(text.tokens[front].token) === false) &&
-				(text.tokens[front].link !== null)  && (text.tokens[back].link === null) &&
-				(text.tokens[front].token == text.tokens[back].token)
-			) {
-				text.tokens[back].link = text.tokens[front].link;
-				textLinked.tokens[ text.tokens[back].link ].link = back;
-				text.tokens[front].link = null;
-				front = text.tokens[front].prev;
-				back = text.tokens[back].prev;
-			}
-
-			// do not start gap with spaces or other closing characters, roll back (bubble down)
-			if ( (back !== null) && (front !== null) ) {
-				front = text.tokens[front].next;
-				back = text.tokens[back].next;
-			}
-			while (
-				(back !== null) && (front !== null) && (wDiff.regExpBubbleClosing.test(text.tokens[front].token) === true) &&
+				(front !== null) && (back !== null) &&
 				(text.tokens[front].link === null) && (text.tokens[back].link !== null) &&
 				(text.tokens[front].token === text.tokens[back].token)
 			) {
@@ -928,6 +911,41 @@ wDiff.BubbleUpGaps = function (text, textLinked) {
 				text.tokens[back].link = null;
 				front = text.tokens[front].next;
 				back = text.tokens[back].next;
+			}
+
+			// test baloon up, remember last line break or closing text
+			var frontStop = null;
+			var frontTest = front;
+			var backTest = back;
+			while (
+				(frontTest !== null) && (backTest !== null) &&
+				(text.tokens[frontTest].link !== null)  && (text.tokens[backTest].link === null) &&
+				(text.tokens[frontTest].token == text.tokens[backTest].token)
+			) {
+				frontTest = text.tokens[frontTest].prev;
+				backTest = text.tokens[backTest].prev;
+				if (wDiff.regExpBubbleStop.test(text.tokens[frontTest].token) === true) {
+					frontStop = front;
+					break;
+				}
+				else if ( (frontStop === null) && (wDiff.regExpBubbleClosing.test(text.tokens[frontTest].token) === true) ) {
+					frontStop = frontTest;
+				}
+			}
+
+			// actually bubble up to last line break or closing text
+			if (frontStop !== null) {
+				while (
+					(front !== null) && (back !== null) && (front !== frontStop) &&
+					(text.tokens[front].link !== null)  && (text.tokens[back].link === null) &&
+					(text.tokens[front].token == text.tokens[back].token)
+				) {
+					text.tokens[back].link = text.tokens[front].link;
+					textLinked.tokens[ text.tokens[back].link ].link = back;
+					text.tokens[front].link = null;
+					front = text.tokens[front].prev;
+					back = text.tokens[back].prev;
+				}
 			}
 			gapStart = null;
 		}
@@ -1335,7 +1353,6 @@ wDiff.DetectBlocks = function (text, blocks, groups) {
 
 	// sort blocks by new text token number and update groups
 	wDiff.SortBlocks(blocks, groups);
-
 	
 	// convert groups to insertions/deletions if maximal block length is too short
 	if (wDiff.blockMinLength > 0) {
@@ -2497,6 +2514,9 @@ wDiff.ShortenOutput = function (html) {
 		// find last heading before diff tag
 		if (rangeStart[i] === undefined) {
 			for (var j = headingBefore; j < headings.length - 1; j ++) {
+				if (headings[j] > tagStart) {
+					break;
+				}
 				if (headings[j + 1] > tagStart) {
 					if ( (headings[j] > tagStart - wDiff.headingBefore) && (headings[j] > rangeStartMin) ) {
 						rangeStart[i] = headings[j];
@@ -2511,6 +2531,9 @@ wDiff.ShortenOutput = function (html) {
 		// find last paragraph before diff tag
 		if (rangeStart[i] === undefined) {
 			for (var j = paragraphBefore; j < paragraphs.length - 1; j ++) {
+				if (paragraphs[j] > tagStart) {
+					break;
+				}
 				if (paragraphs[j + 1] > tagStart - wDiff.paragraphBeforeMin) {
 					if ( (paragraphs[j] > tagStart - wDiff.paragraphBeforeMax) && (paragraphs[j] > rangeStartMin) ) {
 						rangeStart[i] = paragraphs[j];
