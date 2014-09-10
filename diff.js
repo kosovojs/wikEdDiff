@@ -2,8 +2,8 @@
 
 // ==UserScript==
 // @name        wDiff
-// @version     1.0.11
-// @date        September 08, 2014
+// @version     1.0.12
+// @date        September 10, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
 // @source      https://en.wikipedia.org/wiki/User:Cacycle/diff.js
@@ -135,18 +135,22 @@ if (wDiff.letters === undefined) { wDiff.letters = 'a-zA-Z0-9' + '00AA00B500BA00
 // regExps for splitting text
 if (wDiff.regExpSplit === undefined) {
 	wDiff.regExpSplit = {
-		
-		// after newline
-		paragraph: new RegExp('(.|\\n)+?(\\n|$)', 'g'),
-		
-		// after .spaces or before newline
-		sentence: new RegExp('\\n|.*?\\.( +|(?=\\n))|.+?(?=\\n)', 'g'),
-		
+
+		// paragraphs: after newline
+		paragraph: /(.|\n)+?(?=(\n|$))/g,
+
+		// sentences: after .spaces or before newline
+		sentence: /\n|.*?\.( +|(?=\n))|.+?(?=\n)/g,
+
+		// inline chunks
+		//       [[wiki link]]    | {{template}}     | [ext. link]  |<html>            | [[wiki link|         | {{template|      | url
+		chunk: /\[\[[^\[\]\n]+\]\]|\{\{[^\{\}\n]+\}\}|\[[^\[\]\n]+\]|<[^<>\[\]\{\}\n]+>|\[\[[^\[\]\|\n]+\]\]\||\{\{[^\{\}\|\n]+\||\b((https?:|)\/\/)[^\x00-\x20\s"\[\]\x7f]+/g,
+
 		// words, multi-char markup, and chars
 		word: new RegExp('([' + wDiff.letters + '])+|\\[\\[|\\]\\]|\\{\\{|\\}\\}|&\\w+;|\'\'\'|\'\'|==+|\\{\\||\\|\\}|\\|-|.', 'g'),
 
 		// chars
-		character: new RegExp('.', 'g')
+		character: /./g
 	};
 }
 
@@ -202,14 +206,15 @@ if (wDiff.stylesheet === undefined) {
 	'.wDiffNewline:before { content: " "; }' +
 	'.wDiffMarkRight:before { content: "▶"; }' +
 	'.wDiffMarkLeft:before  { content: "◀"; }' +
-	'.wDiffDelete { font-weight: normal; text-decoration: none; color: #fff; background-color: #c33; border-radius: 0.25em; padding: 0.2em 1px; }' +
-	'.wDiffInsert { font-weight: normal; text-decoration: none; color: #fff; background-color: #07e; border-radius: 0.25em; padding: 0.2em 1px; }' +
-	'.wDiffBlockLeft  { background-color: #d8d8d8; border-radius: 0.25em; padding: 0.25em 1px; margin: 0 1px; }' +
-	'.wDiffBlockRight { background-color: #d8d8d8; border-radius: 0.25em; padding: 0.25em 1px; margin: 0 1px; }' +
-	'.wDiffMarkLeft  { color: #d8d8d8; background-color: #c33; border-radius: 0.25em; padding: 0.2em 0.2em; margin: 0 1px; }' +
-	'.wDiffMarkRight { color: #d8d8d8; background-color: #c33; border-radius: 0.25em; padding: 0.2em 0.2em; margin: 0 1px; }' +
-	'.wDiffFragment { white-space: pre-wrap; background: #fcfcfc; border: #bbb solid; border-width: 1px 1px 1px 0.5em; border-radius: 0.5em; font-family: inherit; font-size: 88%; line-height: 1.6; box-shadow: 2px 2px 2px #ddd; padding: 1em; margin: 0; }' +
-	'.wDiffNoChange { white-space: pre-wrap; background: #f0f0f0; border: #bbb solid; border-width: 1px 1px 1px 0.5em; border-radius: 0.5em; font-family: inherit; font-size: 88%; line-height: 1.6; box-shadow: 2px 2px 2px #ddd; padding: 0.5em; margin: 1em 0; }' +
+	'.wDiffDelete { font-weight: bold; background-color: #ffe49c; color: #222; border-radius: 0.25em; padding: 0.2em 1px; }' +
+	'.wDiffInsert { font-weight: bold; background-color: #bbddff; color: #222; border-radius: 0.25em; padding: 0.2em 1px; }' +
+	'.wDiffBlockLeft  { font-weight: bold; background-color: #e8e8e8; border-radius: 0.25em; padding: 0.2em 1px; margin: 0 1px; }' +
+	'.wDiffBlockRight { font-weight: bold; background-color: #e8e8e8; border-radius: 0.25em; padding: 0.2em 1px; margin: 0 1px; }' +
+	'.wDiffMarkLeft  { font-weight: bold; background-color: #ffe49c; color: #666; border-radius: 0.25em; padding: 0.2em; margin: 0 1px; }' +
+	'.wDiffMarkRight { font-weight: bold; background-color: #ffe49c; color: #666; border-radius: 0.25em; padding: 0.2em; margin: 0 1px; }' +
+	'.wDiffFragment { white-space: pre-wrap; background: #fff; border: #bbb solid; border-width: 1px 1px 1px 0.5em; border-radius: 0.5em; font-family: sans-serif; font-size: 88%; line-height: 1.6; box-shadow: 2px 2px 2px #ddd; padding: 1em; margin: 0; }' +
+	'.wDiffContainer { }' +
+	'.wDiffNoChange { white-space: pre-wrap; background: #f0f0f0; border: #bbb solid; border-width: 1px 1px 1px 0.5em; border-radius: 0.5em; font-family: sans-serif; font-size: 88%; line-height: 1.6; box-shadow: 2px 2px 2px #ddd; padding: 0.5em; margin: 1em 0; }' +
 	'.wDiffSeparator { margin-bottom: 1em; }' +
 	'.wDiffBlock { }' +
 	'.wDiffBlock0 { background-color: #ffff60; }' +
@@ -231,8 +236,8 @@ if (wDiff.stylesheet === undefined) {
 	'.wDiffMark6 { color: #ff99ff; }' +
 	'.wDiffMark7 { color: #ff9999; }' +
 	'.wDiffMark8 { color: #90d090; }' +
-	'.wDiffBlockHighlight { background-color: #333; color: #fff; }' +
-	'.wDiffMarkHighlight  { background-color: #333; color: #fff; }';
+	'.wDiffBlockHighlight { background-color: #777; color: #fff; border: solid #777; border-width: 1px 0; }' +
+	'.wDiffMarkHighlight  { background-color: #777; color: #fff; }';
 }
 
 //
@@ -262,7 +267,7 @@ if (wDiff.styleOmittedChars === undefined) { wDiff.styleOmittedChars = ''; }
 
 // dynamic replacements: {block}: block number style, {mark}: mark number style, {class}: class number, {number}: block number, {title}: title attribute (popup)
 // class plus html comment are required indicators for wDiff.ShortenOutput()
-if (wDiff.blockEvent === undefined) {	wDiff.blockEvent = ' onmouseover="wDiff.BlockHandler(null, this);"'; }
+if (wDiff.blockEvent === undefined) {	wDiff.blockEvent = ' onmouseover="wDiff.BlockHandler(undefined, this, \'mouseover\');"'; }
 
 if (wDiff.htmlContainerStart === undefined) { wDiff.htmlContainerStart = '<div class="wDiffContainer" style="' + wDiff.styleContainer + '">'; }
 if (wDiff.htmlContainerEnd   === undefined) { wDiff.htmlContainerEnd   = '</div>'; }
@@ -298,18 +303,15 @@ if (wDiff.htmlOmittedChars === undefined) { wDiff.htmlOmittedChars = '<span clas
 
 
 //
-// javascript handler for output code
+// javascript handler for output code, compatible with IE 8
 //
 
 // wDiff.BlockHandler: event handler for block and mark elements
-if (wDiff.BlockHandler === undefined) {	wDiff.BlockHandler = function (event, element) {
+if (wDiff.BlockHandler === undefined) {	wDiff.BlockHandler = function (event, element, type) {
 
-	// get event data
-	var type;
-	if (event !== null) {
-		element = event.currentTarget;
-		type = event.type;
-		event.stopPropagation();
+	// IE compatibility
+	if ( (event === undefined) && (window.event !== undefined) ) {
+		event = window.event;
 	}
 
 	// get mark/block elements
@@ -318,24 +320,18 @@ if (wDiff.BlockHandler === undefined) {	wDiff.BlockHandler = function (event, el
 	var mark = document.getElementById('wDiffMark' + number);
 
 	// highlight corresponding mark/block pairs
-	if ( (type === undefined) || (type == 'mouseover') ) {
-		if (element.addEventListener !== undefined) {
-			element.addEventListener('mouseout', wDiff.BlockHandler, false);
-			element.addEventListener('click', wDiff.BlockHandler, false);
-		}
-		else if (element.attachEvent !== undefined) {
-			element.attachEvent('onmouseout', wDiff.BlockHandler);
-			element.attachEvent('onclick', wDiff.BlockHandler);
-		}
-		else {
-			return;
-		}
+	if (type == 'mouseover') {
+		element.onmouseover = null;
+		element.onmouseout = function (event) { wDiff.BlockHandler(event, element, 'mouseout'); };
+		element.onclick = function (event) { wDiff.BlockHandler(event, element, 'click'); };
 		block.className += ' wDiffBlockHighlight';
 		mark.className += ' wDiffMarkHighlight';
 	}
 
 	// remove mark/block highlighting
-	else if ( (type == 'mouseout') || (type == 'click') ) {
+	if ( (type == 'mouseout') || (type == 'click') ) {
+		element.onmouseout = null;
+		element.onmouseover = function (event) { wDiff.BlockHandler(event, element, 'mouseover'); };
 
 		// getElementsByClassName
 		var container = element.parentNode;
@@ -355,14 +351,6 @@ if (wDiff.BlockHandler === undefined) {	wDiff.BlockHandler = function (event, el
 	// scroll to corresponding mark/block element
 	if (type == 'click') {
 
-		// remove element click handler
-		if (element.removeEventListener !== undefined) {
-			element.removeEventListener('mouseout', wDiff.BlockHandler, false);
-		}
-		else {
-			element.detachEvent('onmouseout', wDiff.BlockHandler);
-		}
-
 		// get corresponding element
 		var corrElement;
 		if (element == block) {
@@ -380,9 +368,26 @@ if (wDiff.BlockHandler === undefined) {	wDiff.BlockHandler = function (event, el
 		} while ( (node = node.offsetParent) !== null );
 
 		// scroll element under mouse cursor
-		var top = window.pageYOffset;
-		var cursor = event.pageY;
-		var line = parseInt(window.getComputedStyle(corrElement).getPropertyValue('line-height'));
+		var top;
+		if (window.pageXOffset !== undefined) {
+			top = window.pageXOffset;
+		}
+		else {
+			document.documentElement.scrollTop;
+		}
+
+		var cursor;
+		if (event.pageY !== undefined) {
+			cursor = event.pageY;
+		}
+		else if (event.clientY !== undefined) {
+			cursor = event.clientY + top;
+		}
+
+		var line = 12;
+		if (window.getComputedStyle !== undefined) {
+			line = parseInt(window.getComputedStyle(corrElement).getPropertyValue('line-height'));
+		}
 		window.scroll(0, corrElementPos + top - cursor + line / 2);
 	}
 	return;
@@ -477,7 +482,7 @@ wDiff.Diff = function (oldString, newString) {
 		wDiff.HtmlFormat(text);
 		return text.diff;
 	}
-	
+
 	// new symbols object
 	var symbols = {
 		token: [],
@@ -497,6 +502,13 @@ wDiff.Diff = function (oldString, newString) {
 
 	// calculate refined diff
 	wDiff.CalculateDiff(text, symbols, 'sentence');
+
+	// refine different paragraphs into chunks
+	wDiff.SplitRefine(text.newText, 'chunk');
+	wDiff.SplitRefine(text.oldText, 'chunk');
+
+	// calculate refined diff
+	wDiff.CalculateDiff(text, symbols, 'chunk');
 
 	// refine different sentences into words
 	wDiff.SplitRefine(text.newText, 'word');
@@ -549,7 +561,7 @@ wDiff.Split = function (text, level, token) {
 	var current = text.tokens.length;
 	var first = current;
 	var string = '';
-	
+
 	// split full text or specified token
 	if (token === undefined) {
 		string = text.string;
@@ -560,14 +572,28 @@ wDiff.Split = function (text, level, token) {
 		string = text.tokens[token].token;
 	}
 
-	// split text into tokens
+	// split text into tokens, regExp match as separator
 	var number = 0;
+	var split = [];
 	var regExpMatch;
+	var lastIndex = 0;
 	while ( (regExpMatch = wDiff.regExpSplit[level].exec(string)) !== null) {
+		if (regExpMatch.index > lastIndex) {
+			split.push(string.substring(lastIndex, regExpMatch.index));
+		}
+		split.push(regExpMatch[0]);
+		lastIndex = wDiff.regExpSplit[level].lastIndex;
+	}
+	if (lastIndex < string.length) {
+		split.push(string.substring(lastIndex));
+	}
 
-		// insert current item, link to previous
+	// cycle trough new tokens
+	for (var i = 0; i < split.length; i ++) {
+
+	// insert current item, link to previous
 		text.tokens[current] = {
-			token:   regExpMatch[0],
+			token:   split[i],
 			prev:    prev,
 			next:    null,
 			link:    null,
@@ -899,8 +925,8 @@ wDiff.BubbleUpGaps = function (text, textLinked) {
 		else if ( (gapStart !== null) && (text.tokens[i].link !== null) ) {
 
 			// bubble down as deep as possible
-			var front = text.tokens[gapStart].next;
-			var back = text.tokens[i].next;
+			var front = gapStart;
+			var back = i;
 			while (
 				(front !== null) && (back !== null) &&
 				(text.tokens[front].link === null) && (text.tokens[back].link !== null) &&
@@ -915,17 +941,19 @@ wDiff.BubbleUpGaps = function (text, textLinked) {
 
 			// test baloon up, remember last line break or closing text
 			var frontStop = null;
+			front = text.tokens[front].prev;
+			back = text.tokens[back].prev;
 			var frontTest = front;
 			var backTest = back;
 			while (
 				(frontTest !== null) && (backTest !== null) &&
-				(text.tokens[frontTest].link !== null)  && (text.tokens[backTest].link === null) &&
+				(text.tokens[frontTest].link !== null) && (text.tokens[backTest].link === null) &&
 				(text.tokens[frontTest].token == text.tokens[backTest].token)
 			) {
 				frontTest = text.tokens[frontTest].prev;
 				backTest = text.tokens[backTest].prev;
 				if (wDiff.regExpBubbleStop.test(text.tokens[frontTest].token) === true) {
-					frontStop = front;
+					frontStop = frontTest;
 					break;
 				}
 				else if ( (frontStop === null) && (wDiff.regExpBubbleClosing.test(text.tokens[frontTest].token) === true) ) {
@@ -1219,7 +1247,7 @@ wDiff.CalculateDiff = function (text, symbols, level, recurse, newStart, newEnd,
 
 					// recursively diff the unresolved sequence
 					if ( (iLength > 1) || (jLength > 1) ) {
-		
+
 						// new symbols object for sub-region
 						var symbolsRecurse = {
 							token: [],
@@ -1271,7 +1299,7 @@ wDiff.CalculateDiff = function (text, symbols, level, recurse, newStart, newEnd,
 						}
 						iNext = text.newText.tokens[iNext].prev;
 					}
-				
+
 					// determine the limits of of the unresolved old sequence
 					var jStart = null;
 					var jEnd = j;
@@ -1288,7 +1316,7 @@ wDiff.CalculateDiff = function (text, symbols, level, recurse, newStart, newEnd,
 
 					// recursively diff the unresolved sequence
 					if ( (iLength > 1) || (jLength > 1) ) {
-						
+
 						// new symbols object for sub-region
 						var symbolsRecurse = {
 							token: [],
@@ -1353,7 +1381,7 @@ wDiff.DetectBlocks = function (text, blocks, groups) {
 
 	// sort blocks by new text token number and update groups
 	wDiff.SortBlocks(blocks, groups);
-	
+
 	// convert groups to insertions/deletions if maximal block length is too short
 	if (wDiff.blockMinLength > 0) {
 		var unlinked = wDiff.UnlinkBlocks(text, blocks, groups);
@@ -1839,7 +1867,7 @@ wDiff.UnlinkBlocks = function (text, blocks, groups) {
 	for (var group = 0; group < groups.length; group ++) {
 		var blockStart = groups[group].blockStart;
 		var blockEnd = groups[group].blockEnd;
-		
+
 		// no block in group is at least blockMinLength words long
 		if (groups[group].maxWords < wDiff.blockMinLength) {
 
@@ -1859,7 +1887,7 @@ wDiff.UnlinkBlocks = function (text, blocks, groups) {
 				// unlink from start if preceded by 'del'
 				for (var block = blockStart; block <= blockEnd; block ++) {
 					if ( (block > 0) && (blocks[block - 1].type == 'del') && (blocks[block].type == 'same') ) {
-						
+
 						// stop unlinking if more than one word or a unique word
 						if ( (blocks[block].words > 1) || ( (blocks[block].words == 1) && (blocks[block].unique === true) ) ) {
 							break;
@@ -1873,7 +1901,7 @@ wDiff.UnlinkBlocks = function (text, blocks, groups) {
 				// unlink from end if followed by 'del'
 				for (var block = blockEnd; block > blockStart; block --) {
 					if ( (blockEnd < blocks.length - 1) && (blocks[block + 1].type == 'del') && (blocks[block].type == 'same') ) {
-						
+
 						// stop unlinking if more than one word or a unique word
 						if ( (blocks[block].words > 1) || ( (blocks[block].words == 1) && (blocks[block].unique === true) ) ) {
 							break;
@@ -2463,7 +2491,7 @@ wDiff.ShortenOutput = function (html) {
 	while ( (regExpMatch = regExpLine.exec(html)) !== null) {
 		lines.push(regExpMatch.index);
 	}
-	
+
 	// get heading positions
 	var headings = [];
 	var headingsEnd = [];
