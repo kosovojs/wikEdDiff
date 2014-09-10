@@ -2,7 +2,7 @@
 
 // ==UserScript==
 // @name        wDiff
-// @version     1.0.12
+// @version     1.0.13
 // @date        September 10, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
@@ -60,12 +60,15 @@ text:             objects for text related data
 		.last:            index of last token in tokens list
 		.diff:          diff html
 
-symbols[token]:   associative array (hash) of parsed tokens for passes 1 - 3, points to symbol[i]
-symbol[]:         array of objects that hold token counters and pointers:
-	.newCount:        new text token counter (NC)
-	.oldCount:        old text token counter (OC)
-	.newToken:        token index in text.newText.tokens
-	.oldToken:        token index in text.oldText.tokens
+symbols:          object for symbols table data
+	.token[]:         associative array (hash) of parsed tokens for passes 1 - 3, points to symbol[i]
+	.symbol[]:        array of objects that hold token counters and pointers:
+		.newCount:        new text token counter (NC)
+		.oldCount:        old text token counter (OC)
+		.newToken:        token index in text.newText.tokens
+		.oldToken:        token index in text.oldText.tokens
+	.linked:          flag: at least one unique token pair has been linked
+
 
 blocks[]:         array of objects that holds block (consecutive text tokens) data in order of the new text
 	.oldBlock:        number of block in old text order
@@ -485,8 +488,9 @@ wDiff.Diff = function (oldString, newString) {
 
 	// new symbols object
 	var symbols = {
-		token: [],
-		hash:  {}
+		token:  [],
+		hash:   {},
+		linked: false
 	};
 
 	// split new and old text into paragraps
@@ -1022,7 +1026,6 @@ wDiff.CalculateDiff = function (text, symbols, level, recurse, newStart, newEnd,
 	if (oldStart === undefined) { oldStart = text.oldText.first; }
 	if (oldEnd === undefined) { oldEnd = text.oldText.last; }
 	if (recursionLevel === undefined) { recursionLevel = 0; }
-	var linked = false;
 
 	// limit recursion depth
 	if (recursionLevel > 10) {
@@ -1123,7 +1126,7 @@ wDiff.CalculateDiff = function (text, symbols, level, recurse, newStart, newEnd,
 				if (text.newText.tokens[newToken].link === null) {
 					text.newText.tokens[newToken].link = oldToken;
 					text.oldText.tokens[oldToken].link = newToken;
-					linked = true;
+					symbols.linked = true;
 					if ( (level != 'character') && (recursionLevel === 0) ) {
 						text.newText.tokens[newToken].unique = true;
 						text.oldText.tokens[oldToken].unique = true;
@@ -1138,7 +1141,7 @@ wDiff.CalculateDiff = function (text, symbols, level, recurse, newStart, newEnd,
 	//
 
 	// cycle trough new text tokens list
-	if (linked === true) {
+	if (symbols.linked === true) {
 		var i = text.newText.first;
 		while (	(i !== null) && (text.newText.tokens[i] !== null) ) {
 			var iNext = text.newText.tokens[i].next;
@@ -1250,8 +1253,9 @@ wDiff.CalculateDiff = function (text, symbols, level, recurse, newStart, newEnd,
 
 						// new symbols object for sub-region
 						var symbolsRecurse = {
-							token: [],
-							hash:  {}
+							token:  [],
+							hash:   {},
+							linked: false
 						};
 						wDiff.CalculateDiff(text, symbolsRecurse, level, true, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
 					}
@@ -1319,8 +1323,9 @@ wDiff.CalculateDiff = function (text, symbols, level, recurse, newStart, newEnd,
 
 						// new symbols object for sub-region
 						var symbolsRecurse = {
-							token: [],
-							hash:  {}
+							token:  [],
+							hash:   {},
+							linked: false
 						};
 						wDiff.CalculateDiff(text, symbolsRecurse, level, true, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
 					}
