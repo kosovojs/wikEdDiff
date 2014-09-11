@@ -2,8 +2,8 @@
 
 // ==UserScript==
 // @name        wDiff
-// @version     1.0.13
-// @date        September 10, 2014
+// @version     1.0.14
+// @date        September 11, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
 // @source      https://en.wikipedia.org/wiki/User:Cacycle/diff.js
@@ -248,7 +248,7 @@ if (wDiff.stylesheet === undefined) {
 //
 
 if (wDiff.styleContainer === undefined) { wDiff.styleContainer = ''; }
-if (wDiff.StyleDelete === undefined) { wDiff.styleDelete = ''; }
+if (wDiff.styleDelete === undefined) { wDiff.styleDelete = ''; }
 if (wDiff.styleInsert === undefined) { wDiff.styleInsert = ''; }
 if (wDiff.styleBlockLeft  === undefined) { wDiff.styleBlockLeft = ''; }
 if (wDiff.styleBlockRight === undefined) { wDiff.styleBlockRight = ''; }
@@ -281,10 +281,10 @@ if (wDiff.htmlDeleteEnd   === undefined) { wDiff.htmlDeleteEnd   = '</span><!--w
 if (wDiff.htmlInsertStart === undefined) { wDiff.htmlInsertStart = '<span class="wDiffInsert" style="' + wDiff.styleInsert + '" title="+">'; }
 if (wDiff.htmlInsertEnd   === undefined) { wDiff.htmlInsertEnd   = '</span><!--wDiffInsert-->'; }
 
-if (wDiff.htmlBlockLeftStart === undefined) { wDiff.htmlBlockLeftStart = '<span class="wDiffBlockLeft wDiffBlock{class}" style="' + wDiff.styleBlockLeft + '{block}" title="▶ ▢" id="wDiffBlock{number}"' + wDiff.blockEvent + '>'; }
+if (wDiff.htmlBlockLeftStart === undefined) { wDiff.htmlBlockLeftStart = '<span class="wDiffBlockLeft wDiffBlock{class}" style="' + wDiff.styleBlockLeft + '{block}" title="▶" id="wDiffBlock{number}"' + wDiff.blockEvent + '>'; }
 if (wDiff.htmlBlockLeftEnd   === undefined) { wDiff.htmlBlockLeftEnd   = '</span><!--wDiffBlockLeft-->'; }
 
-if (wDiff.htmlBlockRightStart === undefined) { wDiff.htmlBlockRightStart = '<span class="wDiffBlockRight wDiffBlock{class}" style="' + wDiff.styleBlockRight + '{block}" title="▭ ◀" id="wDiffBlock{number}"' + wDiff.blockEvent + '>'; }
+if (wDiff.htmlBlockRightStart === undefined) { wDiff.htmlBlockRightStart = '<span class="wDiffBlockRight wDiffBlock{class}" style="' + wDiff.styleBlockRight + '{block}" title="◀" id="wDiffBlock{number}"' + wDiff.blockEvent + '>'; }
 if (wDiff.htmlBlockRightEnd   === undefined) { wDiff.htmlBlockRightEnd   = '</span><!--wDiffBlockRight-->'; }
 
 if (wDiff.htmlMarkRight === undefined) { wDiff.htmlMarkRight = '<span class="wDiffMarkRight wDiffMark{class}" style="' + wDiff.styleMarkRight + '{mark}"{title} id="wDiffMark{number}"' + wDiff.blockEvent + '></span><!--wDiffMarkRight-->'; }
@@ -300,7 +300,7 @@ if (wDiff.htmlTab === undefined) { wDiff.htmlTab = '<span class="wDiffTab" style
 if (wDiff.htmlFragmentStart === undefined) { wDiff.htmlFragmentStart = '<pre class="wDiffFragment" style="' + wDiff.styleFragment + '">'; }
 if (wDiff.htmlFragmentEnd   === undefined) { wDiff.htmlFragmentEnd   = '</pre>'; }
 
-if (wDiff.htmlNoChange === undefined) { wDiff.htmlNoChange = '<pre class="wDiffFragment" style="' + wDiff.styleNoChange + '" title="="></pre>'; }
+if (wDiff.htmlNoChange === undefined) { wDiff.htmlNoChange = '<pre class="wDiffNoChange" style="' + wDiff.styleNoChange + '" title="="></pre>'; }
 if (wDiff.htmlSeparator === undefined) { wDiff.htmlSeparator = '<div class="wDiffSeparator" style="' + wDiff.styleSeparator + '"></div>'; }
 if (wDiff.htmlOmittedChars === undefined) { wDiff.htmlOmittedChars = '<span class="wDiffOmittedChars" style="' + wDiff.styleOmittedChars + '">…</span>'; }
 
