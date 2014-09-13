@@ -2,8 +2,8 @@
 
 // ==UserScript==
 // @name        wDiff
-// @version     1.0.15
-// @date        September 12, 2014
+// @version     1.0.16
+// @date        September 13, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
 // @source      https://en.wikipedia.org/wiki/User:Cacycle/diff.js
@@ -55,9 +55,10 @@ text:             objects for text related data
 			.link:            index of corresponding token in new or old text (OA and NA)
 			.number:          list enumeration number
 			.parsed:          token has been added to symbol table
-			.unique:          unique token in whole text
+			.unique:          token is unique word in text
 		.first:           index of first token in tokens list
 		.last:            index of last token in tokens list
+		.words{}:         word count
 		.diff:          diff html
 
 symbols:          object for symbols table data
@@ -146,11 +147,11 @@ if (wDiff.regExpSplit === undefined) {
 		sentence: /\n|.*?\.( +|(?=\n))|.+?(?=\n)/g,
 
 		// inline chunks
-		//       [[wiki link]]    | {{template}}     | [ext. link]  |<html>            | [[wiki link|         | {{template|      | url
-		chunk: /\[\[[^\[\]\n]+\]\]|\{\{[^\{\}\n]+\}\}|\[[^\[\]\n]+\]|<[^<>\[\]\{\}\n]+>|\[\[[^\[\]\|\n]+\]\]\||\{\{[^\{\}\|\n]+\||\b((https?:|)\/\/)[^\x00-\x20\s"\[\]\x7f]+/g,
+		//       [[wiki link]]    | {{template}}     | [ext. link]  |<html>               | [[wiki link|         | {{template|      | url
+		chunk: /\[\[[^\[\]\n]+\]\]|\{\{[^\{\}\n]+\}\}|\[[^\[\]\n]+\]|<\/?[^<>\[\]\{\}\n]+>|\[\[[^\[\]\|\n]+\]\]\||\{\{[^\{\}\|\n]+\||\b((https?:|)\/\/)[^\x00-\x20\s"\[\]\x7f]+/g,
 
 		// words, multi-char markup, and chars
-		word: new RegExp('([' + wDiff.letters + '])+|\\[\\[|\\]\\]|\\{\\{|\\}\\}|&\\w+;|\'\'\'|\'\'|==+|\\{\\||\\|\\}|\\|-|.', 'g'),
+		word: new RegExp('[' + wDiff.letters + ']+([\'’_]?[' + wDiff.letters + ']+)*|\\[\\[|\\]\\]|\\{\\{|\\}\\}|&\\w+;|\'\'\'|\'\'|==+|\\{\\||\\|\\}|\\|-|.', 'g'),
 
 		// chars
 		character: /./g
@@ -162,7 +163,7 @@ if (wDiff.regExpBubbleStop === undefined) { wDiff.regExpBubbleStop = /\n$/; }
 if (wDiff.regExpBubbleClosing === undefined) { wDiff.regExpBubbleClosing = /^[\s)\]}>\-–—.,:;?!’\/\\=+]/; }
 
 // regExp for counting words
-if (wDiff.regExpWordCount === undefined) { wDiff.regExpWordCount = new RegExp('(^|[^' + wDiff.letters + '])[' + wDiff.letters + '][' + wDiff.letters + '_\'’]*', 'g'); }
+if (wDiff.regExpWordCount === undefined) { wDiff.regExpWordCount = new RegExp('[' + wDiff.letters + ']+([\'’_]?[' + wDiff.letters + ']+)*', 'g'); }
 
 // regExp for wiki code non-letter characters
 if (wDiff.regExpWikiCodeChars === undefined) { wDiff.regExpWikiCodeChars = /^[ \t\n\[\]{}|+\-!*#:;=<>'\/_,.&?]+$/; }
@@ -448,6 +449,8 @@ wDiff.Diff = function (oldString, newString) {
 
 	var diff = '';
 
+	// wikEd.debugTimer.push(['diff?', new Date]);
+
 	// IE / Mac fix
 	oldString = oldString.replace(/\r\n?/g, '\n');
 	newString = newString.replace(/\r\n?/g, '\n');
@@ -458,13 +461,15 @@ wDiff.Diff = function (oldString, newString) {
 			string: newString,
 			tokens: [],
 			first:  null,
-			last:   null
+			last:   null,
+			words:  {}
 		},
 		oldText: {
 			string: oldString,
 			tokens: [],
 			first:  null,
-			last:   null
+			last:   null,
+			words:  {}
 		},
 		diff: ''
 	};
@@ -489,6 +494,10 @@ wDiff.Diff = function (oldString, newString) {
 		wDiff.HtmlFormat(text);
 		return text.diff;
 	}
+
+	// parse and count count words in texts for later identification of unique words
+	wDiff.CountTextWords(text.newText);
+	wDiff.CountTextWords(text.oldText);
 
 	// new symbols object
 	var symbols = {
@@ -535,11 +544,11 @@ wDiff.Diff = function (oldString, newString) {
 
 		// calculate refined diff information with recursion for unresolved gaps
 		wDiff.CalculateDiff(text, symbols, 'character', true);
-	}
 
-	// bubble up gaps
-	wDiff.BubbleUpGaps(text.newText, text.oldText);
-	wDiff.BubbleUpGaps(text.oldText, text.newText);
+		// bubble up gaps
+		wDiff.BubbleUpGaps(text.newText, text.oldText);
+		wDiff.BubbleUpGaps(text.oldText, text.newText);
+	}
 
 	// enumerate tokens lists
 	wDiff.EnumerateTokens(text.newText);
@@ -553,7 +562,30 @@ wDiff.Diff = function (oldString, newString) {
 	// assemble diff blocks into formatted html text
 	diff = wDiff.AssembleDiff(text, blocks, groups);
 
+	// wikEd.debugTimer.push(['diff=', new Date]);
+	// wikEd.DebugTimer();
+
 	return diff;
+};
+
+
+// wDiff.CountTextWords: parse and count words in text for later identification of unique words
+//   changes: text (text.newText or text.oldText) .words
+//   called from: wDiff.Diff()
+
+wDiff.CountTextWords = function (text) {
+
+	var regExpMatch;
+	while ( (regExpMatch = wDiff.regExpWordCount.exec(text.string)) !== null) {
+		var word = text.words[ regExpMatch[0] ];
+		if (word === undefined) {
+			word = 1;
+		}
+		else {
+			word ++;
+		}
+	}
+	return;
 };
 
 
@@ -607,7 +639,6 @@ wDiff.Split = function (text, level, token) {
 			link:    null,
 			number:  null,
 			parsed:  false,
-			unique:  false
 		};
 		number ++;
 
@@ -1024,6 +1055,8 @@ wDiff.EnumerateTokens = function (text) {
 
 wDiff.CalculateDiff = function (text, symbols, level, recurse, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
+	// if (recursionLevel === undefined) { wikEd.debugTimer.push([level + '?', new Date]); }
+
 	// set defaults
 	if (newStart === undefined) { newStart = text.newText.first; }
 	if (newEnd === undefined) { newEnd = text.newText.last; }
@@ -1036,170 +1069,234 @@ wDiff.CalculateDiff = function (text, symbols, level, recurse, newStart, newEnd,
 		return;
 	}
 
-	//
-	// pass 1: parse new text into symbol table
-	//
+	// parse and connect unique (pass 1 - 3) only if symbol table provided
+	if (symbols !== null) {
 
-	// cycle trough new text tokens list
-	var i = newStart;
-	while ( (i !== null) && (text.newText.tokens[i] !== null) ) {
+		//
+		// pass 1: parse new text into symbol table
+		//
 
-		// add new entry to symbol table
-		var token = text.newText.tokens[i].token;
-		if (Object.prototype.hasOwnProperty.call(symbols.hash, token) === false) {
-			var current = symbols.token.length;
-			symbols.hash[token] = current;
-			symbols.token[current] = {
-				newCount: 1,
-				oldCount: 0,
-				newToken: i,
-				oldToken: null
-			};
-		}
+		// cycle trough new text tokens list
+		var i = newStart;
+		while ( (i !== null) && (text.newText.tokens[i] !== null) ) {
 
-		// or update existing entry
-		else {
-
-			// increment token counter for new text
-			var hashToArray = symbols.hash[token];
-			symbols.token[hashToArray].newCount ++;
-		}
-
-		// next list element
-		if (i == newEnd) {
-			break;
-		}
-		i = text.newText.tokens[i].next;
-	}
-
-	//
-	// pass 2: parse old text into symbol table
-	//
-
-	// cycle trough old text tokens list
-	var j = oldStart;
-	while ( (j !== null) && (text.oldText.tokens[j] !== null) ) {
-
-		// add new entry to symbol table
-		var token = text.oldText.tokens[j].token;
-		if (Object.prototype.hasOwnProperty.call(symbols.hash, token) === false) {
-			var current = symbols.token.length;
-			symbols.hash[token] = current;
-			symbols.token[current] = {
-				newCount: 0,
-				oldCount: 1,
-				newToken: null,
-				oldToken: j
-			};
-		}
-
-		// or update existing entry
-		else {
-
-			// increment token counter for old text
-			var hashToArray = symbols.hash[token];
-			symbols.token[hashToArray].oldCount ++;
-
-			// add token number for old text
-			symbols.token[hashToArray].oldToken = j;
-		}
-
-		// next list element
-		if (j === oldEnd) {
-			break;
-		}
-		j = text.oldText.tokens[j].next;
-	}
-
-	//
-	// pass 3: connect unique tokens
-	//
-
-	// cycle trough symbol array
-	for (var i = 0; i < symbols.token.length; i ++) {
-
-		// find tokens in the symbol table that occur only once in both versions
-		if ( (symbols.token[i].newCount == 1) && (symbols.token[i].oldCount == 1) ) {
-			var newToken = symbols.token[i].newToken;
-			var oldToken = symbols.token[i].oldToken;
-
-			// do not use spaces as unique markers
-			if (/^\s+$/.test(text.newText.tokens[newToken].token) === false) {
-
-				// connect from new to old and from old to new
-				if (text.newText.tokens[newToken].link === null) {
-					text.newText.tokens[newToken].link = oldToken;
-					text.oldText.tokens[oldToken].link = newToken;
-					symbols.linked = true;
-					if ( (level != 'character') && (recursionLevel === 0) ) {
-						text.newText.tokens[newToken].unique = true;
-						text.oldText.tokens[oldToken].unique = true;
-					}
-				}
+			// add new entry to symbol table
+			var token = text.newText.tokens[i].token;
+			if (Object.prototype.hasOwnProperty.call(symbols.hash, token) === false) {
+				var current = symbols.token.length;
+				symbols.hash[token] = current;
+				symbols.token[current] = {
+					newCount: 1,
+					oldCount: 0,
+					newToken: i,
+					oldToken: null
+				};
 			}
+
+			// or update existing entry
+			else {
+
+				// increment token counter for new text
+				var hashToArray = symbols.hash[token];
+				symbols.token[hashToArray].newCount ++;
+			}
+
+			// next list element
+			if (i == newEnd) {
+				break;
+			}
+			i = text.newText.tokens[i].next;
 		}
-	}
 
-	//
-	// pass 4: connect adjacent identical tokens downwards
-	//
+		//
+		// pass 2: parse old text into symbol table
+		//
 
-	// cycle trough new text tokens list
-	if (symbols.linked === true) {
-		var i = text.newText.first;
-		while (	(i !== null) && (text.newText.tokens[i] !== null) ) {
-			var iNext = text.newText.tokens[i].next;
+		// cycle trough old text tokens list
+		var j = oldStart;
+		while ( (j !== null) && (text.oldText.tokens[j] !== null) ) {
 
-			// find already connected pairs
-			var j = text.newText.tokens[i].link;
-			if (j !== null) {
-				var jNext = text.oldText.tokens[j].next;
+			// add new entry to symbol table
+			var token = text.oldText.tokens[j].token;
+			if (Object.prototype.hasOwnProperty.call(symbols.hash, token) === false) {
+				var current = symbols.token.length;
+				symbols.hash[token] = current;
+				symbols.token[current] = {
+					newCount: 0,
+					oldCount: 1,
+					newToken: null,
+					oldToken: j
+				};
+			}
 
-				// check if the following tokens are not yet connected
-				if ( (iNext !== null) && (jNext !== null) ) {
-					if ( (text.newText.tokens[iNext].link === null) && (text.oldText.tokens[jNext].link === null) ) {
+			// or update existing entry
+			else {
 
-						// connect if the following tokens are the same
-						if (text.newText.tokens[iNext].token == text.oldText.tokens[jNext].token) {
-							text.newText.tokens[iNext].link = jNext;
-							text.oldText.tokens[jNext].link = iNext;
+				// increment token counter for old text
+				var hashToArray = symbols.hash[token];
+				symbols.token[hashToArray].oldCount ++;
+
+				// add token number for old text
+				symbols.token[hashToArray].oldToken = j;
+			}
+
+			// next list element
+			if (j === oldEnd) {
+				break;
+			}
+			j = text.oldText.tokens[j].next;
+		}
+
+		//
+		// pass 3: connect unique tokens
+		//
+
+		// cycle trough symbol array
+		for (var i = 0; i < symbols.token.length; i ++) {
+
+			// find tokens in the symbol table that occur only once in both versions
+			if ( (symbols.token[i].newCount == 1) && (symbols.token[i].oldCount == 1) ) {
+				var newToken = symbols.token[i].newToken;
+				var oldToken = symbols.token[i].oldToken;
+
+				// do not use spaces as unique markers
+				if (/^\s+$/.test(text.newText.tokens[newToken].token) === false) {
+
+					// connect from new to old and from old to new
+					if (text.newText.tokens[newToken].link === null) {
+						text.newText.tokens[newToken].link = oldToken;
+						text.oldText.tokens[oldToken].link = newToken;
+						symbols.linked = true;
+
+						// check if unique word
+						if ( (level == 'word') && (recursionLevel === 0) ) {
+							var token = text.newText.tokens[newToken].token;
+							if ( (text.oldText.words[token] == 1) && (text.newText.words[token] == 1) ) {
+								text.newText.tokens[newToken].unique = true;
+								text.oldText.tokens[oldToken].unique = true;
+							}
 						}
 					}
 				}
 			}
-			i = iNext;
 		}
+	}
+
+	// continue only if unique tokens have been linked previously or no symbol table provided
+	if ( (symbols === null) || (symbols.linked === true) ) {
+
+		//
+		// pass 4: connect adjacent identical tokens downwards
+		//
+
+		// get surrounding connected tokens
+		var i = newStart;
+		if (text.newText.tokens[i].prev !== null) {
+			i = text.newText.tokens[i].prev;
+		}
+		var iStop = newEnd;
+		if (text.newText.tokens[iStop].next !== null) {
+			iStop = text.newText.tokens[iStop].next;
+		}
+		var j = null;
+
+		// cycle trough new text tokens list down
+		do {
+
+			// connected pair
+			var link = text.newText.tokens[i].link;
+			if (link !== null) {
+				j = text.oldText.tokens[link].next;
+			}
+
+			// connect if tokens are the same
+			else if ( (j !== null) && (text.oldText.tokens[j].link === null) && (text.newText.tokens[i].token == text.oldText.tokens[j].token) ) {
+				text.newText.tokens[i].link = j;
+				text.oldText.tokens[j].link = i;
+				j = text.oldText.tokens[j].next;
+			}
+
+			// not same
+			else {
+				j = null;
+			}
+			i = text.newText.tokens[i].next;
+		} while (i !== iStop);
 
 		//
 		// pass 5: connect adjacent identical tokens upwards
 		//
 
-		// cycle trough new text tokens list
-		var i = text.newText.last;
-		while (	(i !== null) && (text.newText.tokens[i] !== null) ) {
-			var iNext = text.newText.tokens[i].prev;
+		// get surrounding connected tokens
+		var i = newEnd;
+		if (text.newText.tokens[i].next !== null) {
+			i = text.newText.tokens[i].next;
+		}
+		var iStop = newStart;
+		if (text.newText.tokens[iStop].prev !== null) {
+			iStop = text.newText.tokens[iStop].prev;
+		}
+		var j = null;
 
-			// find already connected pairs
-			var j = text.newText.tokens[i].link;
-			if (j !== null) {
-				var jNext = text.oldText.tokens[j].prev;
+		// cycle trough new text tokens list up
+		do {
 
-				// check if the preceeding tokens are not yet connected
-				if ( (iNext !== null) && (jNext !== null) ) {
-					if ( (text.newText.tokens[iNext].link === null) && (text.oldText.tokens[jNext].link === null) ) {
-
-					// connect if the preceeding tokens are the same
-						if (text.newText.tokens[iNext].token == text.oldText.tokens[jNext].token) {
-							text.newText.tokens[iNext].link = jNext;
-							text.oldText.tokens[jNext].link = iNext;
-						}
-					}
-				}
+			// connected pair
+			var link = text.newText.tokens[i].link;
+			if (link !== null) {
+				j = text.oldText.tokens[link].prev;
 			}
-			i = iNext;
+
+			// connect if tokens are the same
+			else if ( (j !== null) && (text.oldText.tokens[j].link === null) && (text.newText.tokens[i].token == text.oldText.tokens[j].token) ) {
+				text.newText.tokens[i].link = j;
+				text.oldText.tokens[j].link = i;
+				j = text.oldText.tokens[j].prev;
+			}
+
+			// not same
+			else {
+				j = null;
+			}
+			i = text.newText.tokens[i].prev;
+		} while (i !== iStop);
+
+		//
+		// connect adjacent identical tokens downwards from text start, treat boundary as connected, stop after first connected token
+		//
+
+		// only for full text diff
+		if ( (newStart == text.newText.first) && (newEnd == text.newText.last) ) {
+
+			// from start
+			var i = text.newText.first;
+			var j = text.oldText.first;
+
+			// cycle trough new text tokens list down, connect identical tokens, stop after first connected token
+			while ( (i !== null) && (j !== null) &&  (text.newText.tokens[i].link === null) && (text.oldText.tokens[j].link === null) && (text.newText.tokens[i].token == text.oldText.tokens[j].token) ) {
+				text.newText.tokens[i].link = j;
+				text.oldText.tokens[j].link = i;
+				j = text.oldText.tokens[j].next;
+				i = text.newText.tokens[i].next;
+			}
+
+			// from end
+			var i = text.newText.last;
+			var j = text.oldText.last;
+
+			// cycle trough old text tokens list up, connect identical tokens, stop after first connected token
+			while ( (i !== null) && (j !== null) &&  (text.newText.tokens[i].link === null) && (text.oldText.tokens[j].link === null) && (text.newText.tokens[i].token == text.oldText.tokens[j].token) ) {
+				text.newText.tokens[i].link = j;
+				text.oldText.tokens[j].link = i;
+				j = text.oldText.tokens[j].prev;
+				i = text.newText.tokens[i].prev;
+			}
 		}
 
+		//
 		// refine by recursively diffing unresolved regions caused by addition of common tokens around sequences of common tokens, only at word level split
+		//
+
 		if ( (recurse === true) && (wDiff.recursiveDiff === true) ) {
 
 			//
@@ -1344,6 +1441,9 @@ wDiff.CalculateDiff = function (text, symbols, level, recurse, newStart, newEnd,
 			}
 		}
 	}
+
+	// if (recursionLevel === 0) { wikEd.debugTimer.push([level + '=', new Date]); }
+
 	return;
 };
 
@@ -1397,6 +1497,13 @@ wDiff.DetectBlocks = function (text, blocks, groups) {
 
 		// repeat from start after conversion
 		if (unlinked === true) {
+
+			// diff unlinked blocks
+			wDiff.CalculateDiff(text, null, 'unlinked', true);
+			wDiff.BubbleUpGaps(text.newText, text.oldText);
+			wDiff.BubbleUpGaps(text.oldText, text.newText);
+
+			// repeat block detection from start
 			wDiff.GetSameBlocks(text, blocks);
 			wDiff.GetSections(blocks, sections);
 			wDiff.GetGroups(blocks, groups);
@@ -1461,7 +1568,9 @@ wDiff.GetSameBlocks = function (text, blocks) {
 			while ( (i !== null) && (j !== null) && (text.oldText.tokens[j].link == i) ) {
 				var token = text.oldText.tokens[j].token;
 				count ++;
-				unique = unique || text.newText.tokens[i].unique;
+				if (text.newText.tokens[i].unique === true) {
+					unique = true;
+				}
 				chars += token.length;
 				string += token;
 				i = text.newText.tokens[i].next;
@@ -1590,7 +1699,9 @@ wDiff.GetGroups = function (blocks, groups) {
 			if (blocks[i].words > maxWords) {
 				maxWords = blocks[i].words;
 			}
-			unique = unique || blocks[i].unique;
+			if (blocks[i].unique === true) {
+				unique = true;
+			}
 			words += blocks[i].words;
 			chars += blocks[i].chars;
 			groupEnd = i;
@@ -2451,6 +2562,8 @@ wDiff.ShortenOutput = function (html) {
 
 	var diff = '';
 
+	// wikEd.debugTimer.push(['shorten?', new Date]);
+
 	// empty text
 	if ( (html === undefined) || (html === '') ) {
 		return '';
@@ -2780,6 +2893,9 @@ wDiff.ShortenOutput = function (html) {
 	diff = wDiff.htmlContainerStart + diff + wDiff.htmlContainerEnd;
 
 	// WED('diff', diff);
+
+	// wikEd.debugTimer.push(['shorten=', new Date]);
+	// wikEd.DebugTimer();
 
 	return diff;
 };
