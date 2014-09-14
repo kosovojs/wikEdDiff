@@ -2,7 +2,7 @@
 
 // ==UserScript==
 // @name        wDiff
-// @version     1.0.19
+// @version     1.0.20
 // @date        September 14, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
@@ -142,11 +142,11 @@ if (wDiff.wideSpaces === undefined) { wDiff.wideSpaces = '\\u2001\\u2003'; }
 if (wDiff.regExpSplit === undefined) {
 	wDiff.regExpSplit = {
 
-		// paragraphs: after newline
-		paragraph: /.*\n/g,
+		// paragraphs: after double newlines
+		paragraph: /(.|\n)*?\n{2,}/g,
 
-		// sentences: after .spaces
-		sentence: /.*?\.\s+/g,
+		// sentences: after newlines and .spaces
+		sentence: /.*?(\.\s+|\n)/g,
 
 		// inline chunks
 		//       [[wiki link]]    | {{template}}     | [ext. link]  |<html>               | [[wiki link|         | {{template|      | url
