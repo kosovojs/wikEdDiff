@@ -2,8 +2,8 @@
 
 // ==UserScript==
 // @name        wDiff
-// @version     1.0.18
-// @date        September 13, 2014
+// @version     1.0.19
+// @date        September 14, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
 // @source      https://en.wikipedia.org/wiki/User:Cacycle/diff.js
@@ -30,7 +30,7 @@ Additional features:
 * Additional post-pass-5 code for resolving islands caused by common tokens at the border of sequences of common tokens
 * Block move detection and visualization
 * Minimizing length of moved vs. static blocks
-* Bubbling up of ambiguous unresolved regions to next line break
+* Sliding of ambiguous unresolved regions to next line break
 * Optional omission of unchanged irrelevant parts from the output
 * Fully customizable
 * Well commented and documented code
@@ -142,8 +142,8 @@ if (wDiff.wideSpaces === undefined) { wDiff.wideSpaces = '\\u2001\\u2003'; }
 if (wDiff.regExpSplit === undefined) {
 	wDiff.regExpSplit = {
 
-		// paragraphs: before and after newline
-		paragraph: /\n/g,
+		// paragraphs: after newline
+		paragraph: /.*\n/g,
 
 		// sentences: after .spaces
 		sentence: /.*?\.\s+/g,
@@ -160,9 +160,9 @@ if (wDiff.regExpSplit === undefined) {
 	};
 }
 
-// regExps for bubbling up gaps
-if (wDiff.regExpBubbleStop === undefined) { wDiff.regExpBubbleStop = /\n$/; }
-if (wDiff.regExpBubbleClosing === undefined) { wDiff.regExpBubbleClosing = /^[\s)\]}>\-–—.,:;?!’\/\\=+]/; }
+// regExps for sliding gaps
+if (wDiff.regExpSlideStop === undefined) { wDiff.regExpSlideStop = /\n$/; }
+if (wDiff.regExpSlideClosing === undefined) { wDiff.regExpSlideClosing = /^[\s)\]}>\-–—.,:;?!’\/\\=+]/; }
 
 // regExp for counting words
 if (wDiff.regExpWordCount === undefined) { wDiff.regExpWordCount = new RegExp('[' + wDiff.letters + ']+([\'’_]?[' + wDiff.letters + ']+)*', 'g'); }
@@ -550,9 +550,9 @@ wDiff.Diff = function (oldString, newString) {
 	// calculate refined diff information with recursion for unresolved gaps
 	wDiff.CalculateDiff(text, symbols, 'word', true);
 
-	// bubble up gaps
-	wDiff.BubbleUpGaps(text.newText, text.oldText);
-	wDiff.BubbleUpGaps(text.oldText, text.newText);
+	// slide up gaps
+	wDiff.SlideGaps(text.newText, text.oldText);
+	wDiff.SlideGaps(text.oldText, text.newText);
 
 	// split tokens into chars in selected unresolved gaps
 	if (wDiff.charDiff === true) {
@@ -561,9 +561,9 @@ wDiff.Diff = function (oldString, newString) {
 		// calculate refined diff information with recursion for unresolved gaps
 		wDiff.CalculateDiff(text, symbols, 'character', true);
 
-		// bubble up gaps
-		wDiff.BubbleUpGaps(text.newText, text.oldText);
-		wDiff.BubbleUpGaps(text.oldText, text.newText);
+		// slide up gaps
+		wDiff.SlideGaps(text.newText, text.oldText);
+		wDiff.SlideGaps(text.oldText, text.newText);
 	}
 
 	// enumerate tokens lists
@@ -960,12 +960,12 @@ wDiff.SplitRefineChars = function (text) {
 };
 
 
-// wDiff.BubbleUpGaps: move gaps with ambiguous identical fronts and backs up
+// wDiff.SlideGaps: move gaps with ambiguous identical fronts and backs up
 //   start ambiguous gap borders after line breaks and text section closing characters
 //   changes: text (text.newText or text.oldText) .tokens list
 //   called from: wDiff.Diff()
 
-wDiff.BubbleUpGaps = function (text, textLinked) {
+wDiff.SlideGaps = function (text, textLinked) {
 
 	// cycle through tokens list
 	var i = text.first;
@@ -980,7 +980,7 @@ wDiff.BubbleUpGaps = function (text, textLinked) {
 		// find gap end
 		else if ( (gapStart !== null) && (text.tokens[i].link !== null) ) {
 
-			// bubble down as deep as possible
+			// slide down as deep as possible
 			var front = gapStart;
 			var back = i;
 			var frontPrev = null;
@@ -1008,18 +1008,18 @@ wDiff.BubbleUpGaps = function (text, textLinked) {
 				(text.tokens[frontTest].link !== null) && (text.tokens[backTest].link === null) &&
 				(text.tokens[frontTest].token == text.tokens[backTest].token)
 			) {
-				if (wDiff.regExpBubbleStop.test(text.tokens[frontTest].token) === true) {
+				if (wDiff.regExpSlideStop.test(text.tokens[frontTest].token) === true) {
 					frontStop = frontTest;
 					break;
 				}
-				else if ( (frontStop === null) && (wDiff.regExpBubbleClosing.test(text.tokens[frontTest].token) === true) ) {
+				else if ( (frontStop === null) && (wDiff.regExpSlideClosing.test(text.tokens[frontTest].token) === true) ) {
 					frontStop = frontTest;
 				}
 				frontTest = text.tokens[frontTest].prev;
 				backTest = text.tokens[backTest].prev;
 			}
 
-			// actually bubble up to last line break or closing text
+			// actually slide up to last line break or closing text
 			if (frontStop !== null) {
 				while (
 					(front !== null) && (back !== null) && (front !== frontStop) &&
@@ -1512,8 +1512,8 @@ wDiff.DetectBlocks = function (text, blocks, groups) {
 
 		// repeat from start after conversion
 		if (unlinked === true) {
-			wDiff.BubbleUpGaps(text.newText, text.oldText);
-			wDiff.BubbleUpGaps(text.oldText, text.newText);
+			wDiff.SlideGaps(text.newText, text.oldText);
+			wDiff.SlideGaps(text.oldText, text.newText);
 
 			// repeat block detection from start
 			wDiff.GetSameBlocks(text, blocks);
