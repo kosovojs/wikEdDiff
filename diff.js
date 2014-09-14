@@ -2,7 +2,7 @@
 
 // ==UserScript==
 // @name        wDiff
-// @version     1.0.17
+// @version     1.0.18
 // @date        September 13, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
@@ -142,11 +142,11 @@ if (wDiff.wideSpaces === undefined) { wDiff.wideSpaces = '\\u2001\\u2003'; }
 if (wDiff.regExpSplit === undefined) {
 	wDiff.regExpSplit = {
 
-		// paragraphs: after newline
-		paragraph: /(.|\n)+?(?=(\n|$))/g,
+		// paragraphs: before and after newline
+		paragraph: /\n/g,
 
-		// sentences: after .spaces or before newline
-		sentence: /\n|.*?\.( +|(?=\n))|.+?(?=\n)/g,
+		// sentences: after .spaces
+		sentence: /.*?\.\s+/g,
 
 		// inline chunks
 		//       [[wiki link]]    | {{template}}     | [ext. link]  |<html>               | [[wiki link|         | {{template|      | url
@@ -983,6 +983,8 @@ wDiff.BubbleUpGaps = function (text, textLinked) {
 			// bubble down as deep as possible
 			var front = gapStart;
 			var back = i;
+			var frontPrev = null;
+			var backPrev = null;
 			while (
 				(front !== null) && (back !== null) &&
 				(text.tokens[front].link === null) && (text.tokens[back].link !== null) &&
@@ -991,33 +993,30 @@ wDiff.BubbleUpGaps = function (text, textLinked) {
 				text.tokens[front].link = text.tokens[back].link;
 				textLinked.tokens[ text.tokens[front].link ].link = front;
 				text.tokens[back].link = null;
+				frontPrev = front;
+				backPrev = back;
 				front = text.tokens[front].next;
 				back = text.tokens[back].next;
 			}
 
 			// test baloon up, remember last line break or closing text
 			var frontStop = null;
-			if ( (front !== null) && (back !== null) ) {
-				front = text.tokens[front].prev;
-				back = text.tokens[back].prev;
-
-				var frontTest = front;
-				var backTest = back;
-				while (
-					(frontTest !== null) && (backTest !== null) &&
-					(text.tokens[frontTest].link !== null) && (text.tokens[backTest].link === null) &&
-					(text.tokens[frontTest].token == text.tokens[backTest].token)
-				) {
-					if (wDiff.regExpBubbleStop.test(text.tokens[frontTest].token) === true) {
-						frontStop = frontTest;
-						break;
-					}
-					else if ( (frontStop === null) && (wDiff.regExpBubbleClosing.test(text.tokens[frontTest].token) === true) ) {
-						frontStop = frontTest;
-					}
-					frontTest = text.tokens[frontTest].prev;
-					backTest = text.tokens[backTest].prev;
+			var frontTest = frontPrev;
+			var backTest = backPrev;
+			while (
+				(frontTest !== null) && (backTest !== null) &&
+				(text.tokens[frontTest].link !== null) && (text.tokens[backTest].link === null) &&
+				(text.tokens[frontTest].token == text.tokens[backTest].token)
+			) {
+				if (wDiff.regExpBubbleStop.test(text.tokens[frontTest].token) === true) {
+					frontStop = frontTest;
+					break;
 				}
+				else if ( (frontStop === null) && (wDiff.regExpBubbleClosing.test(text.tokens[frontTest].token) === true) ) {
+					frontStop = frontTest;
+				}
+				frontTest = text.tokens[frontTest].prev;
+				backTest = text.tokens[backTest].prev;
 			}
 
 			// actually bubble up to last line break or closing text
