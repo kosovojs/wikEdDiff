@@ -2,8 +2,8 @@
 
 // ==UserScript==
 // @name        wDiff
-// @version     1.0.21
-// @date        September 14, 2014
+// @version     1.0.22
+// @date        September 15, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
 // @source      https://en.wikipedia.org/wiki/User:Cacycle/diff.js
@@ -2420,12 +2420,14 @@ wDiff.AssembleDiff = function (text, blocks, groups) {
 			// html escape text string
 			string = wDiff.HtmlEscape(string);
 
-			// add 'same' (unchanged) text
+			// add 'same' (unchanged) text and moved block
 			if (type == 'same') {
 				if (color !== null) {
-					string = string.replace(/\n/g, wDiff.htmlNewline);
+					diff += wDiff.HtmlFormatBlock(string);
 				}
-				diff += string;
+				else {
+					diff += string;
+				}
 			}
 
 			// add 'del' text
@@ -2436,7 +2438,7 @@ wDiff.AssembleDiff = function (text, blocks, groups) {
 				else {
 					diff += wDiff.htmlDeleteStart;
 				}
-				diff += string.replace(/\n/g, wDiff.htmlNewline) + wDiff.htmlDeleteEnd;
+				diff += wDiff.HtmlFormatBlock(string) + wDiff.htmlDeleteEnd;
 			}
 
 			// add 'ins' text
@@ -2447,7 +2449,7 @@ wDiff.AssembleDiff = function (text, blocks, groups) {
 				else {
 					diff += wDiff.htmlInsertStart;
 				}
-				diff += string.replace(/\n/g, wDiff.htmlNewline) + wDiff.htmlInsertEnd;
+				diff += wDiff.HtmlFormatBlock(string) + wDiff.htmlInsertEnd;
 			}
 		}
 
@@ -2479,22 +2481,23 @@ wDiff.AssembleDiff = function (text, blocks, groups) {
 			var mark;
 
 			// get moved block text
-			var movedText = '';
+			var string = '';
 			for (var block = groups[movedGroup].blockStart; block <= groups[movedGroup].blockEnd; block ++) {
 				if (blocks[block].type != 'ins') {
-					movedText += blocks[block].string;
+					string += blocks[block].string;
 				}
 			}
 
 			// display as deletion at original position
 			if (wDiff.showBlockMoves === false) {
-				if (wDiff.regExpBlankBlock.test(movedText) === true) {
+				string = wDiff.HtmlEscape(string);
+				if (wDiff.regExpBlankBlock.test(string) === true) {
 					mark = wDiff.htmlDeleteStartBlank;
 				}
 				else {
 					mark = wDiff.htmlDeleteStart;
 				}
-				mark += wDiff.HtmlEscape(movedText) + wDiff.htmlDeleteEnd;
+				mark += wDiff.HtmlFormatBlock(string) + wDiff.htmlDeleteEnd;
 			}
 
 			// get mark direction
@@ -2505,7 +2508,7 @@ wDiff.AssembleDiff = function (text, blocks, groups) {
 				else {
 					mark = wDiff.htmlMarkRight;
 				}
-				mark = wDiff.HtmlCustomize(mark, markColor, movedText);
+				mark = wDiff.HtmlCustomize(mark, markColor, string);
 			}
 
 			// get side of group to mark
@@ -2591,7 +2594,6 @@ wDiff.HtmlCustomize = function (text, number, title) {
 };
 
 
-//
 // wDiff.HtmlEscape: replace html-sensitive characters in output text with character entities
 //   input: text
 //   returns: escaped text
@@ -2607,8 +2609,25 @@ wDiff.HtmlEscape = function (text) {
 };
 
 
+// wDiff.HtmlFormatBlock: markup newlines and spaces in blocks
+//   called from: wDiff.Diff(), wDiff.AssembleDiff()
 //
-// wDiff.HtmlFormat: tidy html, keep newlines and multiple spaces, add container
+
+wDiff.HtmlFormatBlock = function (string) {
+	
+	// spare blanks in tags
+	string = string.replace(/(<[^>]*>)|( )/g, function (p, p1, p2) {
+		if (p2 == ' ') {
+			return wDiff.htmlSpace;
+		}
+		return p1;
+	});
+	string = string.replace(/\n/g, wDiff.htmlNewline);
+	return string;
+};
+
+
+// wDiff.HtmlFormat: tidy html, join chained markup, markup tabs, add container
 //   changes: text.diff
 //   called from: wDiff.Diff(), wDiff.AssembleDiff()
 
@@ -2616,12 +2635,6 @@ wDiff.HtmlFormat = function (text) {
 
 	text.diff = text.diff.replace(/<\/(\w+)><!--wDiff(Delete|Insert)--><\1\b[^>]*\bclass="wDiff\2"[^>]*>/g, '');
 	text.diff = text.diff.replace(/\t/g, wDiff.htmlTab);
-	text.diff = text.diff.replace(/(<[^>]*>)|( )/g, function (p, p1, p2) {
-		if (p2 == ' ') {
-			return wDiff.htmlSpace;
-		}
-		return p1;
-	});
 	text.diff = wDiff.htmlContainerStart + wDiff.htmlFragmentStart + text.diff + wDiff.htmlFragmentEnd + wDiff.htmlContainerEnd;
 	return;
 };
