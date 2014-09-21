@@ -2,8 +2,8 @@
 
 // ==UserScript==
 // @name        wDiff
-// @version     1.1.1
-// @date        September 21, 2014
+// @version     1.1.2
+// @date        September 22, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
 // @source      https://en.wikipedia.org/wiki/User:Cacycle/diff.js
@@ -968,7 +968,7 @@ wDiff.TextDiff = function (oldString, newString) {
 
 
 	// TextDiff.splitRefineChars(): split tokens into chars in the following unresolved regions (gaps):
-	//   - one token became separated by space, dash, or any string
+	//   - one token became connected or separated by space or dash (or any token)
 	//   - same number of tokens in gap and strong similarity of all tokens:
 	//     - addition or deletion of flanking strings in tokens
 	//     - addition or deletion of internal string in tokens
@@ -1063,105 +1063,114 @@ wDiff.TextDiff = function (oldString, newString) {
 
 				// one word became separated by space, dash, or any string
 				if ( (gaps[gap].newTokens == 1) && (gaps[gap].oldTokens == 3) ) {
-					if (this.newText.tokens[ gaps[gap].newFirst ].token != this.oldText.tokens[ gaps[gap].oldFirst ].token + this.oldText.tokens[ gaps[gap].oldLast ].token ) {
+					var token = this.newText.tokens[ gaps[gap].newFirst ].token;
+					var tokenFirst = this.oldText.tokens[ gaps[gap].oldFirst ].token;
+					var tokenLast = this.oldText.tokens[ gaps[gap].oldLast ].token;
+					if ( (token.indexOf(tokenFirst) !== 0) || (token.indexOf(tokenLast) != token.length - tokenLast.length) ) {
 						continue;
 					}
 				}
 				else if ( (gaps[gap].oldTokens == 1) && (gaps[gap].newTokens == 3) ) {
-					if (this.oldText.tokens[ gaps[gap].oldFirst ].token != this.newText.tokens[ gaps[gap].newFirst ].token + this.newText.tokens[ gaps[gap].newLast ].token ) {
+					var token = this.oldText.tokens[ gaps[gap].oldFirst ].token;
+					var tokenFirst = this.newText.tokens[ gaps[gap].newFirst ].token;
+					var tokenLast = this.newText.tokens[ gaps[gap].newLast ].token;
+					if ( (token.indexOf(tokenFirst) !== 0) || (token.indexOf(tokenLast) != token.length - tokenLast.length) ) {
 						continue;
 					}
 				}
 				else {
 					continue;
 				}
+				gaps[gap].charSplit = true;
 			}
 
 			// cycle trough new text tokens list and set charSplit
-			var i = gaps[gap].newFirst;
-			var j = gaps[gap].oldFirst;
-			while (i !== null) {
-				var newToken = this.newText.tokens[i].token;
-				var oldToken = this.oldText.tokens[j].token;
+			else {
+				var i = gaps[gap].newFirst;
+				var j = gaps[gap].oldFirst;
+				while (i !== null) {
+					var newToken = this.newText.tokens[i].token;
+					var oldToken = this.oldText.tokens[j].token;
 
-				// get shorter and longer token
-				var shorterToken;
-				var longerToken;
-				if (newToken.length < oldToken.length) {
-					shorterToken = newToken;
-					longerToken = oldToken;
-				}
-				else {
-					shorterToken = oldToken;
-					longerToken = newToken;
-				}
-
-				// not same token length
-				if (newToken.length != oldToken.length) {
-
-					// test for addition or deletion of internal string in tokens
-
-					// find number of identical chars from left
-					var left = 0;
-					while (left < shorterToken.length) {
-						if (newToken.charAt(left) != oldToken.charAt(left)) {
-							break;
-						}
-						left ++;
+					// get shorter and longer token
+					var shorterToken;
+					var longerToken;
+					if (newToken.length < oldToken.length) {
+						shorterToken = newToken;
+						longerToken = oldToken;
+					}
+					else {
+						shorterToken = oldToken;
+						longerToken = newToken;
 					}
 
-					// find number of identical chars from right
-					var right = 0;
-					while (right < shorterToken.length) {
-						if (newToken.charAt(newToken.length - 1 - right) != oldToken.charAt(oldToken.length - 1 - right)) {
-							break;
-						}
-						right ++;
-					}
+					// not same token length
+					if (newToken.length != oldToken.length) {
 
-					// no simple insertion or deletion of internal string
-					if (left + right != shorterToken.length) {
+						// test for addition or deletion of internal string in tokens
 
-						// not addition or deletion of flanking strings in tokens (smaller token not part of larger token)
-						if (longerToken.indexOf(shorterToken) == -1) {
-
-							// same text at start or end shorter than different text
-							if ( (left < shorterToken.length / 2) && (right < shorterToken.length / 2) ) {
-
-								// do not split into chars this gap
-								charSplit = false;
+						// find number of identical chars from left
+						var left = 0;
+						while (left < shorterToken.length) {
+							if (newToken.charAt(left) != oldToken.charAt(left)) {
 								break;
+							}
+							left ++;
+						}
+
+						// find number of identical chars from right
+						var right = 0;
+						while (right < shorterToken.length) {
+							if (newToken.charAt(newToken.length - 1 - right) != oldToken.charAt(oldToken.length - 1 - right)) {
+								break;
+							}
+							right ++;
+						}
+
+						// no simple insertion or deletion of internal string
+						if (left + right != shorterToken.length) {
+
+							// not addition or deletion of flanking strings in tokens (smaller token not part of larger token)
+							if (longerToken.indexOf(shorterToken) == -1) {
+
+								// same text at start or end shorter than different text
+								if ( (left < shorterToken.length / 2) && (right < shorterToken.length / 2) ) {
+
+									// do not split into chars this gap
+									charSplit = false;
+									break;
+								}
 							}
 						}
 					}
-				}
 
-				// same token length
-				else if (newToken != oldToken) {
+					// same token length
+					else if (newToken != oldToken) {
 
-					// tokens less than 50 % identical
-					var ident = 0;
-					for (var pos = 0; pos < shorterToken.length; pos ++) {
-						if (shorterToken.charAt(pos) == longerToken.charAt(pos)) {
-							ident ++;
+						// tokens less than 50 % identical
+						var ident = 0;
+						for (var pos = 0; pos < shorterToken.length; pos ++) {
+							if (shorterToken.charAt(pos) == longerToken.charAt(pos)) {
+								ident ++;
+							}
+						}
+						if (ident/shorterToken.length < 0.49) {
+
+							// do not split into chars this gap
+							charSplit = false;
+							break;
 						}
 					}
-					if (ident/shorterToken.length < 0.49) {
 
-						// do not split into chars this gap
-						charSplit = false;
+					// next list elements
+					if (i == gaps[gap].newLast) {
 						break;
 					}
+					i = this.newText.tokens[i].next;
+					j = this.oldText.tokens[j].next;
 				}
-
-				// next list elements
-				if (i == gaps[gap].newLast) {
-					break;
-				}
-				i = this.newText.tokens[i].next;
-				j = this.oldText.tokens[j].next;
+				gaps[gap].charSplit = charSplit;
 			}
-			gaps[gap].charSplit = charSplit;
 		}
 
 		//
@@ -1171,31 +1180,42 @@ wDiff.TextDiff = function (oldString, newString) {
 		for (var gap = 0; gap < gaps.length; gap ++) {
 			if (gaps[gap].charSplit === true) {
 
-				// cycle trough new text tokens list
+				// cycle trough new text tokens list, link spaces, and split into chars
 				var i = gaps[gap].newFirst;
 				var j = gaps[gap].oldFirst;
-				while (i !== null) {
-					var newToken = this.newText.tokens[i].token;
-					var oldToken = this.oldText.tokens[j].token;
+				var newGapLength = i - gaps[gap].newLast;
+				var oldGapLength = j - gaps[gap].oldLast;
+				while ( (i !== null) || (j !== null) ) {
 
-					// link identical tokens (spaces)
-					if (newToken == oldToken) {
+					// link identical tokens (spaces) to keep char refinement to words
+					if ( (newGapLength == oldGapLength) && (this.newText.tokens[i].token == this.oldText.tokens[j].token) ) {
 						this.newText.tokens[i].link = j;
 						this.oldText.tokens[j].link = i;
 					}
 
-					// refine different words into chars
+					// refine words into chars
 					else {
-						this.newText.split('character', i);
-						this.oldText.split('character', j);
+						if (i !== null) {
+							this.newText.split('character', i);
+						}
+						if (j !== null) {
+							this.oldText.split('character', j);
+						}
 					}
 
 					// next list elements
 					if (i == gaps[gap].newLast) {
-						break;
+						i = null;
 					}
-					i = this.newText.tokens[i].next;
-					j = this.oldText.tokens[j].next;
+					if (j == gaps[gap].oldLast) {
+						j = null;
+					}
+					if (i !== null) {
+						i = this.newText.tokens[i].next;
+					}
+					if (j !== null) {
+						j = this.oldText.tokens[j].next;
+					}
 				}
 			}
 		}
@@ -1208,6 +1228,7 @@ wDiff.TextDiff = function (oldString, newString) {
 	//   changes: .newText/.oldText .tokens list
 
 	this.slideGaps = function (text, textLinked) {
+
 		// cycle through tokens list
 		var i = text.first;
 		var gapStart = null;
