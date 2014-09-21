@@ -2,7 +2,7 @@
 
 // ==UserScript==
 // @name        wDiff
-// @version     1.1.00
+// @version     1.1.1
 // @date        September 21, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
@@ -189,9 +189,9 @@ if (wDiff.regExpSplit === undefined) {
 	};
 }
 
-// regExps for sliding gaps
+// regExps for sliding gaps: newlines and space/word breaks
 if (wDiff.regExpSlideStop === undefined) { wDiff.regExpSlideStop = new RegExp('[\\n\\r' + wDiff.newLines + ']$'); }
-if (wDiff.regExpSlideBorder === undefined) { wDiff.regExpSlideBorder = new RegExp('[^' + wDiff.letters + ']$'); }
+if (wDiff.regExpSlideBorder === undefined) { wDiff.regExpSlideBorder = new RegExp('[ \\t' + wDiff.newLinesAll + wDiff.newParagraph + '\\x0C\\x0b]$'); }
 
 // regExps for counting words
 if (wDiff.regExpWord === undefined) { wDiff.regExpWord = new RegExp('[' + wDiff.letters + ']+([\'’_]?[' + wDiff.letters + ']+)*', 'g'); }
@@ -1208,7 +1208,6 @@ wDiff.TextDiff = function (oldString, newString) {
 	//   changes: .newText/.oldText .tokens list
 
 	this.slideGaps = function (text, textLinked) {
-
 		// cycle through tokens list
 		var i = text.first;
 		var gapStart = null;
@@ -1221,13 +1220,13 @@ wDiff.TextDiff = function (oldString, newString) {
 
 			// find gap end
 			else if ( (gapStart !== null) && (text.tokens[i].link !== null) ) {
+				var gapFront = gapStart;
+				var gapBack = text.tokens[i].prev;
 
 				// slide down as deep as possible
-				var front = gapStart;
-				var back = i;
-				var frontTest = null;
-				var backTest = null;
-				while (
+				var front = gapFront;
+				var back = text.tokens[gapBack].next;
+				if (
 					(front !== null) && (back !== null) &&
 					(text.tokens[front].link === null) && (text.tokens[back].link !== null) &&
 					(text.tokens[front].token === text.tokens[back].token)
@@ -1235,43 +1234,52 @@ wDiff.TextDiff = function (oldString, newString) {
 					text.tokens[front].link = text.tokens[back].link;
 					textLinked.tokens[ text.tokens[front].link ].link = front;
 					text.tokens[back].link = null;
-					frontTest = front;
-					backTest = back;
+
+					gapFront = text.tokens[gapFront].next;
+					gapBack = text.tokens[gapBack].next;
+
 					front = text.tokens[front].next;
 					back = text.tokens[back].next;
 				}
 
 				// test slide up, remember last line break or word border
+				var	front = text.tokens[gapFront].prev;
+				var	back = gapBack;
 				var frontStop = null;
 				while (
-					(frontTest !== null) && (backTest !== null) &&
-					(text.tokens[frontTest].link !== null) && (text.tokens[backTest].link === null) &&
-					(text.tokens[frontTest].token == text.tokens[backTest].token)
+					(front !== null) && (back !== null) &&
+					(text.tokens[front].link !== null) && (text.tokens[back].link === null) &&
+					(text.tokens[front].token == text.tokens[back].token)
 				) {
-					if (wDiff.regExpSlideStop.test(text.tokens[frontTest].token) === true) {
-						frontStop = frontTest;
+
+					// stop at line break
+					if (wDiff.regExpSlideStop.test(text.tokens[front].token) === true) {
+						frontStop = front;
 						break;
 					}
-					else if ( (frontStop === null) && (wDiff.regExpSlideBorder.test(text.tokens[frontTest].token) === true) ) {
-						frontStop = frontTest;
+
+					// stop at first space/word break
+					else if ( (frontStop === null) && (wDiff.regExpSlideBorder.test(text.tokens[front].token) === true) ) {
+						frontStop = front;
 					}
-					frontTest = text.tokens[frontTest].prev;
-					backTest = text.tokens[backTest].prev;
+					front = text.tokens[front].prev;
+					back = text.tokens[back].prev;
 				}
 
-				// actually slide up to line break or, if absent, word border
-				if (frontStop !== null) {
-					while (
-						(front !== null) && (back !== null) && (front !== frontStop) &&
-						(text.tokens[front].link !== null) && (text.tokens[back].link === null) &&
-						(text.tokens[front].token == text.tokens[back].token)
-					) {
-						text.tokens[back].link = text.tokens[front].link;
-						textLinked.tokens[ text.tokens[back].link ].link = back;
-						text.tokens[front].link = null;
-						front = text.tokens[front].prev;
-						back = text.tokens[back].prev;
-					}
+				// actually slide up to stop
+				var	front = text.tokens[gapFront].prev;
+				var	back = gapBack;
+				while (
+					(front !== null) && (back !== null) && (front !== frontStop) &&
+					(text.tokens[front].link !== null) && (text.tokens[back].link === null) &&
+					(text.tokens[front].token == text.tokens[back].token)
+				) {
+					text.tokens[back].link = text.tokens[front].link;
+					textLinked.tokens[ text.tokens[back].link ].link = back;
+					text.tokens[front].link = null;
+
+					front = text.tokens[front].prev;
+					back = text.tokens[back].prev;
 				}
 				gapStart = null;
 			}
@@ -1412,22 +1420,27 @@ wDiff.TextDiff = function (oldString, newString) {
 						symbols.linked = true;
 
 						// check if token contains unique word
-						if ( (recursionLevel === 0) && (level != 'character') ) {
+						if (recursionLevel === 0) {
 							var unique = false;
-							var token = this.newText.tokens[newToken].token;
-							var words = (token.match(wDiff.regExpWord) || []).concat(token.match(wDiff.regExpChunk) || []);
-
-							// unique if longer than min block length
-							if (words.length >= wDiff.blockMinLength) {
+							if (level == 'character') {
 								unique = true;
 							}
-
-							// unique if it contains at least one unique word
 							else {
-								for (var word = 0; word < words.length; word ++) {
-									if ( (this.oldText.words[ words[word] ] == 1) && (this.newText.words[ words[word] ] == 1) ) {
-										unique = true;
-										break;
+								var token = this.newText.tokens[newToken].token;
+								var words = (token.match(wDiff.regExpWord) || []).concat(token.match(wDiff.regExpChunk) || []);
+
+								// unique if longer than min block length
+								if (words.length >= wDiff.blockMinLength) {
+									unique = true;
+								}
+
+								// unique if it contains at least one unique word
+								else {
+									for (var word = 0; word < words.length; word ++) {
+										if ( (this.oldText.words[ words[word] ] == 1) && (this.newText.words[ words[word] ] == 1) ) {
+											unique = true;
+											break;
+										}
 									}
 								}
 							}
@@ -1731,8 +1744,8 @@ wDiff.TextDiff = function (oldString, newString) {
 	this.detectBlocks = function () {
 
 		if (wDiff.debug === true) {
-			this.oldText.debugText();
-			this.newText.debugText();
+			this.oldText.debugText('Old text');
+			this.newText.debugText('New text');
 		}
 
 		// collect identical corresponding ('same') blocks from old text and sort by new text
