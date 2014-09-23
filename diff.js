@@ -2,8 +2,8 @@
 
 // ==UserScript==
 // @name        wDiff
-// @version     1.1.2
-// @date        September 22, 2014
+// @version     1.1.3
+// @date        September 23, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
 // @source      https://en.wikipedia.org/wiki/User:Cacycle/diff.js
@@ -45,6 +45,7 @@ Datastructures (abbreviations from publication):
 
 wDiff:               namespace object (global)
 	.configurations      see top of code below for configuration and customization options
+	.error               result has not passed unit tests
 
 class Text:        diff text object (new or old version)
 	.string:           text
@@ -127,14 +128,17 @@ var WED;
 // enable block move layout with highlighted blocks and marks at their original positions
 if (wDiff.showBlockMoves === undefined) { wDiff.showBlockMoves = true; }
 
-// minimal number of real words for a moved block (0 for always showing highlighted blocks)
-if (wDiff.blockMinLength === undefined) { wDiff.blockMinLength = 3; }
-
 // further resolve replacements character-wise from start and end
 if (wDiff.charDiff === undefined) { wDiff.charDiff = true; }
 
 // enable recursive diff to resolve problematic sequences
 if (wDiff.recursiveDiff === undefined) { wDiff.recursiveDiff = true; }
+
+// unlink blocks if too short and too common
+if (wDiff.unlinkBlocks === undefined) { wDiff.unlinkBlocks = true; }
+
+// minimal number of real words for a moved block
+if (wDiff.blockMinLength === undefined) { wDiff.blockMinLength = 3; }
 
 // display blocks in different colors
 if (wDiff.coloredBlocks === undefined) { wDiff.coloredBlocks = false; }
@@ -142,7 +146,7 @@ if (wDiff.coloredBlocks === undefined) { wDiff.coloredBlocks = false; }
 // show debug infos and stats
 if (wDiff.debug === undefined) { wDiff.debug = false; }
 
-// show debug infos and stats
+// show debug timing results
 if (wDiff.debugTime === undefined) { wDiff.debugTime = false; }
 
 // run unit tests
@@ -311,7 +315,10 @@ if (wDiff.stylesheet === undefined) {
 	'.wDiffBlockHighlight .wDiffSpaceSymbol:before { color: transparent; }' +
 	'.wDiffBlockHighlight:hover .wDiffSpaceSymbol:before { color: #ddd; }' +
 	'.wDiffBlockHighlight:hover .wDiffInsert .wDiffSpaceSymbol:before, .wDiffInsert:hover .wDiffSpaceSymbol:before { color: #888; }' +
-	'.wDiffBlockHighlight:hover .wDiffDelete .wDiffSpaceSymbol:before, .wDiffDelete:hover .wDiffSpaceSymbol:before { color: #999; }';
+	'.wDiffBlockHighlight:hover .wDiffDelete .wDiffSpaceSymbol:before, .wDiffDelete:hover .wDiffSpaceSymbol:before { color: #999; }' +
+
+	// error
+	'.wDiffError .wDiffContainer, .wDiffError .wDiffFragment, .wDiffError .wDiffNoChange { background: #faa; }';
 }
 
 //
@@ -336,6 +343,7 @@ if (wDiff.styleFragment === undefined) { wDiff.styleFragment = ''; }
 if (wDiff.styleNoChange === undefined) { wDiff.styleNoChange = ''; }
 if (wDiff.styleSeparator === undefined) { wDiff.styleSeparator = ''; }
 if (wDiff.styleOmittedChars === undefined) { wDiff.styleOmittedChars = ''; }
+if (wDiff.styleError === undefined) { wDiff.styleError = ''; }
 if (wDiff.styleNewline === undefined) { wDiff.styleNewline = ''; }
 if (wDiff.styleTab === undefined) { wDiff.styleTab = ''; }
 if (wDiff.styleTabSymbol === undefined) { wDiff.styleTabSymbol = ''; }
@@ -412,12 +420,15 @@ if (wDiff.htmlNoChange === undefined) { wDiff.htmlNoChange = '<pre class="wDiffN
 if (wDiff.htmlSeparator === undefined) { wDiff.htmlSeparator = '<div class="wDiffSeparator" style="' + wDiff.styleSeparator + '"></div>'; }
 if (wDiff.htmlOmittedChars === undefined) { wDiff.htmlOmittedChars = '<span class="wDiffOmittedChars" style="' + wDiff.styleOmittedChars + '">…</span>'; }
 
+if (wDiff.htmlErrorStart === undefined) { wDiff.htmlErrorStart = '<div class="wDiffError" style="' + wDiff.styleError + '">'; }
+if (wDiff.htmlErrorEnd === undefined) { wDiff.htmlErrorEnd = '</div>'; }
+
 //
 // javascript handler for output code, IE 8 compatible
 //
 
 // wDiff.blockHandler: event handler for block and mark elements
-if (wDiff.blockHandler === undefined) {	wDiff.blockHandler = function (event, element, type) {
+if (wDiff.blockHandler === undefined) { wDiff.blockHandler = function (event, element, type) {
 
 	// IE compatibility
 	if ( (event === undefined) && (window.event !== undefined) ) {
@@ -519,6 +530,8 @@ if (wDiff.blockHandler === undefined) {	wDiff.blockHandler = function (event, el
 
 wDiff.init = function () {
 
+	wDiff.error = false;
+
 	// legacy for short time
 	wDiff.Diff = wDiff.diff;
 
@@ -539,6 +552,8 @@ wDiff.init = function () {
 //   calls: new TextDiff, TextDiff.shortenOutput(), this.unitTests()
 
 wDiff.diff = function (oldString, newString, full) {
+
+	wDiff.error = false;
 
 	// create text diff object
 	var textDiff = new wDiff.TextDiff(oldString, newString, this);
@@ -608,6 +623,7 @@ wDiff.unitTests = function (textDiff) {
 	var text = textDiff.htmlEscape(textDiff.newText.string);
 	if (diff != text) {
 		console.log('Error: wDiff unit test failure: output not consistent with new text');
+		wDiff.error = true;
 		console.log('new text:\n', text);
 		console.log('new diff:\n', diff);
 	}
@@ -621,6 +637,7 @@ wDiff.unitTests = function (textDiff) {
 	var text = textDiff.htmlEscape(textDiff.oldText.string);
 	if (diff != text) {
 		console.log('Error: wDiff unit test failure: output not consistent with old text');
+		wDiff.error = true;
 		console.log('old text:\n', text);
 		console.log('old diff:\n', diff);
 	}
@@ -628,6 +645,9 @@ wDiff.unitTests = function (textDiff) {
 		console.log('OK: wDiff unit test passed: output consistent with old text');
 	}
 
+	if (wDiff.error === true) {
+		html = wDiff.htmlErrorStart + html + wDiff.htmlErrorEnd;
+	}
 	textDiff.html = html;
 
 	// stop timer
@@ -932,7 +952,7 @@ wDiff.TextDiff = function (oldString, newString) {
 		this.oldText.splitRefine('word');
 
 		// calculate refined diff information with recursion for unresolved gaps
-		this.calculateDiff(symbols, 'word', true);
+		this.calculateDiff(symbols, 'word', false, true);
 
 		// slide gaps
 		this.slideGaps(this.newText, this.oldText);
@@ -943,7 +963,7 @@ wDiff.TextDiff = function (oldString, newString) {
 			this.splitRefineChars();
 
 			// calculate refined diff information with recursion for unresolved gaps
-			this.calculateDiff(symbols, 'character', true);
+			this.calculateDiff(symbols, 'character', false, true);
 
 			// slide gaps
 			this.slideGaps(this.newText, this.oldText);
@@ -1266,25 +1286,29 @@ wDiff.TextDiff = function (oldString, newString) {
 				// test slide up, remember last line break or word border
 				var	front = text.tokens[gapFront].prev;
 				var	back = gapBack;
-				var frontStop = null;
-				while (
-					(front !== null) && (back !== null) &&
-					(text.tokens[front].link !== null) && (text.tokens[back].link === null) &&
-					(text.tokens[front].token == text.tokens[back].token)
-				) {
+				var gapFrontBlankTest = wDiff.regExpSlideBorder.test(text.tokens[gapFront].token);
+				var frontStop = front;
+				if  (text.tokens[back].link === null) {
+					while (
+						(front !== null) && (back !== null) &&
+						(text.tokens[front].link !== null) &&
+						(text.tokens[front].token == text.tokens[back].token)
+					) {
 
-					// stop at line break
-					if (wDiff.regExpSlideStop.test(text.tokens[front].token) === true) {
-						frontStop = front;
-						break;
-					}
+						front = text.tokens[front].prev;
+						back = text.tokens[back].prev;
 
-					// stop at first space/word break
-					else if ( (frontStop === null) && (wDiff.regExpSlideBorder.test(text.tokens[front].token) === true) ) {
-						frontStop = front;
+						// stop at line break
+						if (wDiff.regExpSlideStop.test(text.tokens[front].token) === true) {
+							frontStop = front;
+							break;
+						}
+
+						// stop at first word border (blank/word or word/blank)
+						if (wDiff.regExpSlideBorder.test(text.tokens[front].token) !== gapFrontBlankTest) {
+							frontStop = front;
+						}
 					}
-					front = text.tokens[front].prev;
-					back = text.tokens[back].prev;
 				}
 
 				// actually slide up to stop
@@ -1325,10 +1349,10 @@ wDiff.TextDiff = function (oldString, newString) {
 	//     recursively diff still unresolved regions downwards
 	//     recursively diff still unresolved regions upwards
 
-	this.calculateDiff = function (symbols, level, recurse, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
+	this.calculateDiff = function (symbols, level, repeat, recurse, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 		// start timer
-		if ( (wDiff.debugTime === true) && (recursionLevel === undefined) ) {
+		if ( (wDiff.debugTime === true) && (repeat !== true) && (recursionLevel === undefined) ) {
 			console.time(level);
 		}
 
@@ -1351,26 +1375,28 @@ wDiff.TextDiff = function (oldString, newString) {
 		// cycle trough new text tokens list
 		var i = newStart;
 		while ( (i !== null) && (this.newText.tokens[i] !== null) ) {
+			if (this.newText.tokens[i].link === null) {
 
-			// add new entry to symbol table
-			var token = this.newText.tokens[i].token;
-			if (Object.prototype.hasOwnProperty.call(symbols.hash, token) === false) {
-				var current = symbols.token.length;
-				symbols.hash[token] = current;
-				symbols.token[current] = {
-					newCount: 1,
-					oldCount: 0,
-					newToken: i,
-					oldToken: null
-				};
-			}
+				// add new entry to symbol table
+				var token = this.newText.tokens[i].token;
+				if (Object.prototype.hasOwnProperty.call(symbols.hash, token) === false) {
+					var current = symbols.token.length;
+					symbols.hash[token] = current;
+					symbols.token[current] = {
+						newCount: 1,
+						oldCount: 0,
+						newToken: i,
+						oldToken: null
+					};
+				}
 
-			// or update existing entry
-			else {
+				// or update existing entry
+				else {
 
-				// increment token counter for new text
-				var hashToArray = symbols.hash[token];
-				symbols.token[hashToArray].newCount ++;
+					// increment token counter for new text
+					var hashToArray = symbols.hash[token];
+					symbols.token[hashToArray].newCount ++;
+				}
 			}
 
 			// next list element
@@ -1387,29 +1413,31 @@ wDiff.TextDiff = function (oldString, newString) {
 		// cycle trough old text tokens list
 		var j = oldStart;
 		while ( (j !== null) && (this.oldText.tokens[j] !== null) ) {
+			if (this.oldText.tokens[j].link === null) {
 
-			// add new entry to symbol table
-			var token = this.oldText.tokens[j].token;
-			if (Object.prototype.hasOwnProperty.call(symbols.hash, token) === false) {
-				var current = symbols.token.length;
-				symbols.hash[token] = current;
-				symbols.token[current] = {
-					newCount: 0,
-					oldCount: 1,
-					newToken: null,
-					oldToken: j
-				};
-			}
+				// add new entry to symbol table
+				var token = this.oldText.tokens[j].token;
+				if (Object.prototype.hasOwnProperty.call(symbols.hash, token) === false) {
+					var current = symbols.token.length;
+					symbols.hash[token] = current;
+					symbols.token[current] = {
+						newCount: 0,
+						oldCount: 1,
+						newToken: null,
+						oldToken: j
+					};
+				}
 
-			// or update existing entry
-			else {
+				// or update existing entry
+				else {
 
-				// increment token counter for old text
-				var hashToArray = symbols.hash[token];
-				symbols.token[hashToArray].oldCount ++;
+					// increment token counter for old text
+					var hashToArray = symbols.hash[token];
+					symbols.token[hashToArray].oldCount ++;
 
-				// add token number for old text
-				symbols.token[hashToArray].oldToken = j;
+					// add token number for old text
+					symbols.token[hashToArray].oldToken = j;
+				}
 			}
 
 			// next list element
@@ -1431,11 +1459,12 @@ wDiff.TextDiff = function (oldString, newString) {
 				var newToken = symbols.token[i].newToken;
 				var oldToken = symbols.token[i].oldToken;
 
-				// do not use spaces as unique markers
-				if (/^\s+$/.test(this.newText.tokens[newToken].token) === false) {
+				// connect from new to old and from old to new
+				if (this.newText.tokens[newToken].link === null) {
 
-					// connect from new to old and from old to new
-					if (this.newText.tokens[newToken].link === null) {
+					// do not use spaces as unique markers
+					if (/^\s+$/.test(this.newText.tokens[newToken].token) === false) {
+
 						this.newText.tokens[newToken].link = oldToken;
 						this.oldText.tokens[oldToken].link = newToken;
 						symbols.linked = true;
@@ -1589,6 +1618,20 @@ wDiff.TextDiff = function (oldString, newString) {
 			}
 
 			//
+			// repeat with empty symbol table to link hidden unresolved common tokens in cross-overs ("and" in "and this a and b that" -> "and this a and b that")
+			//
+
+			// new empty symbols object
+			if (repeat !== true) {
+				var symbolsRepeat = {
+					token:  [],
+					hash:   {},
+					linked: false
+				};
+				this.calculateDiff(symbolsRepeat, level, true, false, newStart, newEnd, oldStart, oldEnd);
+			}
+
+			//
 			// refine by recursively diffing unresolved regions caused by addition of common tokens around sequences of common tokens, only at word level split
 			//
 
@@ -1653,7 +1696,7 @@ wDiff.TextDiff = function (oldString, newString) {
 								hash:   {},
 								linked: false
 							};
-							this.calculateDiff(symbolsRecurse, level, true, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
+							this.calculateDiff(symbolsRecurse, level, false, true, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
 						}
 						i = iEnd;
 					}
@@ -1723,7 +1766,7 @@ wDiff.TextDiff = function (oldString, newString) {
 								hash:   {},
 								linked: false
 							};
-							this.calculateDiff(symbolsRecurse, level, true, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
+							this.calculateDiff(symbolsRecurse, level, false, true, iStart, iEnd, jStart, jEnd, recursionLevel + 1);
 						}
 						i = iStart;
 					}
@@ -1738,7 +1781,7 @@ wDiff.TextDiff = function (oldString, newString) {
 		}
 
 		// stop timer
-		if ( (wDiff.debugTime === true) && (recursionLevel === 0) ) {
+		if ( (wDiff.debugTime === true) && (repeat !== true) && (recursionLevel === 0) ) {
 			console.timeEnd(level);
 		}
 		return;
@@ -1789,7 +1832,7 @@ wDiff.TextDiff = function (oldString, newString) {
 
 		// convert groups to insertions/deletions if maximal block length is too short
 		var unlink = 0;
-		if (wDiff.blockMinLength > 0) {
+		if ( (wDiff.unlinkBlocks = true) && (wDiff.blockMinLength > 0) ) {
 
 			// repeat as long as unlinking is possible
 			var unlinked = false;
@@ -2207,12 +2250,13 @@ wDiff.TextDiff = function (oldString, newString) {
 	//   calls: .sortBlocks()
 	//   changes: .blocks[].section/group/fixed/newNumber
 	//
-	//   deletion blocks move with fixed neighbor (new number +/- 0.1):
+	//   deletion blocks move with fixed reference (new number +/- 0.1):
 	//     old:          1 D 2      1 D 2
 	//                  /     \    /   \ \
 	//     new:        1 D     2  1     D 2
 	//     fixed:      *                  *
-	//     new number: 1 1.1          1.9 2
+	//     new number: 1 1              2 2
+	//   'mark' and 'del' get new number of reference block and are sorted around it by old text number
 
 	this.positionDelBlocks = function () {
 
@@ -2234,68 +2278,66 @@ wDiff.TextDiff = function (oldString, newString) {
 				continue;
 			}
 
+			// find fixed 'same' reference block from original block position to position 'del' block, similar to position 'mark' code
+
 			// get old text prev block
-			var prevBlockNumber;
-			var prevBlock;
+			var prevBlockNumber = null;
+			var prevBlock = null;
 			if (block > 0) {
 				prevBlockNumber = blocksOld[block - 1].newBlock;
 				prevBlock = blocks[prevBlockNumber];
 			}
 
 			// get old text next block
-			var nextBlockNumber;
-			var nextBlock;
+			var nextBlockNumber = null;
+			var nextBlock = null;
 			if (block < blocksOld.length - 1) {
 				nextBlockNumber = blocksOld[block + 1].newBlock;
 				nextBlock = blocks[nextBlockNumber];
 			}
 
 			// move after prev block if fixed
-			var neighbor;
-			if ( (prevBlock !== undefined) && (prevBlock.fixed === true) ) {
-				neighbor = prevBlock;
-				delBlock.newNumber = neighbor.newNumber + 0.1;
+			var refBlock = null;
+			if ( (prevBlock !== null) && (prevBlock.type == 'same') && (prevBlock.fixed === true) ) {
+				refBlock = prevBlock;
 			}
 
 			// move before next block if fixed
-			else if ( (nextBlock !== undefined) && (nextBlock.fixed === true) ) {
-				neighbor = nextBlock;
-				delBlock.newNumber = neighbor.newNumber - 0.1;
+			else if ( (nextBlock !== null) && (nextBlock.type == 'same') && (nextBlock.fixed === true) ) {
+				refBlock = nextBlock;
 			}
 
 			// move after prev block if not start of group
-			else if ( (prevBlock !== undefined) && (prevBlockNumber != groups[ prevBlock.group ].blockEnd) ) {
-				neighbor = prevBlock;
-				delBlock.newNumber = neighbor.newNumber + 0.1;
+			else if ( (prevBlock !== null) && (prevBlock.type == 'same') && (prevBlockNumber != groups[ prevBlock.group ].blockEnd) ) {
+				refBlock = prevBlock;
 			}
 
 			// move before next block if not start of group
-			else if ( (nextBlock !== undefined) && (nextBlockNumber != groups[ nextBlock.group ].blockStart) ) {
-				neighbor = nextBlock;
-				delBlock.newNumber = neighbor.newNumber - 0.1;
+			else if ( (nextBlock !== null) && (nextBlock.type == 'same') && (nextBlockNumber != groups[ nextBlock.group ].blockStart) ) {
+				refBlock = nextBlock;
 			}
 
 			// move after closest previous fixed block
 			else {
 				for (var fixed = block; fixed >= 0; fixed --) {
-					if (blocksOld[fixed].fixed === true) {
-						neighbor = blocksOld[fixed];
-						delBlock.newNumber = neighbor.newNumber + 0.1;
+					if ( (blocksOld[fixed].type == 'same') && (blocksOld[fixed].fixed === true) ) {
+						refBlock = blocksOld[fixed];
 						break;
 					}
 				}
 			}
 
 			// move before first block
-			if (neighbor === undefined) {
-				delBlock.newNumber =  -0.1;
+			if (refBlock === null) {
+				delBlock.newNumber =  -1;
 			}
 
 			// update 'del' block data
 			else {
-				delBlock.section = neighbor.section;
-				delBlock.group = neighbor.group;
-				delBlock.fixed = neighbor.fixed;
+				delBlock.newNumber = refBlock.newNumber;
+				delBlock.section = refBlock.section;
+				delBlock.group = refBlock.group;
+				delBlock.fixed = refBlock.fixed;
 			}
 		}
 
@@ -2306,7 +2348,7 @@ wDiff.TextDiff = function (oldString, newString) {
 	};
 
 
-	// TextDiff.unlinkBlocks(): convert 'same' blocks in groups into 'ins'/'del' pairs if too short
+	// TextDiff.unlinkBlocks(): convert 'same' blocks in groups into 'ins'/'del' pairs if too short and too common
 	//   called from: .detectBlocks()
 	//   calls: .unlinkSingleBlock()
 	//   changes: .newText/oldText[].link
@@ -2541,6 +2583,7 @@ wDiff.TextDiff = function (oldString, newString) {
 	//   fixed:     *       *
 	//   mark direction: .movedGroup.blockStart < .groups[group].blockStart
 	//   group side:     .movedGroup.oldNumber  < .groups[group].oldNumber
+	//   'mark' and 'del' get new number of reference block and are sorted around it by old text number
 
 	this.insertMarks = function () {
 
@@ -2559,8 +2602,15 @@ wDiff.TextDiff = function (oldString, newString) {
 
 		// sort copy by oldNumber
 		blocksOld.sort(function(a, b) {
-			return a.oldNumber - b.oldNumber;
+			var comp = a.oldNumber - b.oldNumber;
+			if (comp === 0) {
+				comp = a.newNumber - b.newNumber;
+			}
+			return comp;
 		});
+
+		// this.debugGroups('insertMarks after Groups');
+		this.debugBlocks('blocksOld', blocksOld);
 
 		// create lookup table: original to sorted
 		var lookupSorted = [];
@@ -2576,58 +2626,69 @@ wDiff.TextDiff = function (oldString, newString) {
 			}
 			var movedOldNumber = movedGroup.oldNumber;
 
+			// find fixed 'same' reference block from original block position to position 'mark' block, similar to position 'del' code
+
+				// get old text prev block
+				var prevBlock = null;
+				var block = lookupSorted[ groups[moved].blockStart ];
+				if (block > 0) {
+					prevBlock = blocksOld[block - 1];
+				}
+
+			// get old text next block
+			var nextBlock = null;
+			var block = lookupSorted[ groups[moved].blockEnd ];
+			if (block < blocksOld.length - 1) {
+				nextBlock = blocksOld[block + 1];
+			}
+
+			// move after prev block if fixed
+			var refBlock = null;
+			if ( (prevBlock !== null) && (prevBlock.type == 'same') && (prevBlock.fixed === true) ) {
+				refBlock = prevBlock;
+			}
+
+			// move before next block if fixed
+			else if ( (nextBlock !== null) && (nextBlock.type == 'same') && (nextBlock.fixed === true) ) {
+				refBlock = nextBlock;
+			}
+
 			// find closest fixed block to the left
-			var fixedLeft = null;
-			var leftChars = 0;
-			for (var block = lookupSorted[ groups[moved].blockStart ] - 1; block >= 0; block --) {
-				leftChars += blocksOld[block].chars;
-				if (blocksOld[block].fixed === true) {
-					fixedLeft = blocksOld[block];
-					break;
-				}
-			}
-
-			// find closest fixed block to the right
-			var fixedRight = null;
-			var rightChars = 0;
-			for (var block = lookupSorted[ groups[moved].blockEnd ] + 1; block < blocksOld.length; block ++) {
-				rightChars += blocksOld[block].chars;
-				if (blocksOld[block].fixed === true) {
-					fixedLeft = blocksOld[block];
-					break;
-				}
-			}
-
-			// no larger fixed block, moved right
-			var fixedBlock = null;
-			if (fixedRight === null) {
-				fixedBlock = fixedLeft;
-			}
-
-			// no smaller fixed block, moved left
-			else if (fixedLeft === null) {
-				fixedBlock = fixedRight;
-			}
-
-			// group moved from between two closest fixed neighbors, moved left or right depending on char distance
-			else if (rightChars <= leftChars) {
-				fixedBlock = fixedRight;
-			}
-
-			// moved left
 			else {
-				fixedBlock = fixedLeft;
+				for (var fixed = lookupSorted[ groups[moved].blockStart ] - 1; fixed >= 0; fixed --) {
+					if ( (blocksOld[fixed].type == 'same') && (blocksOld[fixed].fixed === true) ) {
+						refBlock = blocksOld[fixed];
+						break;
+					}
+				}
 			}
 
-			// from left side of fixed group
+			// get position of new mark block
 			var newNumber;
-			if (movedOldNumber < fixedBlock.oldNumber) {
-				newNumber = fixedBlock.newNumber - 0.1;
-			}
+			var markGroup;
 
-			// from right side of fixed group
+			// no smaller fixed block, moved right from before first block
+			if (refBlock === null) {
+				newNumber = -1;
+				markGroup = groups.length;
+
+				// save new single-mark-block group
+				groups.push({
+					oldNumber:  0,
+					blockStart: blocks.length,
+					blockEnd:   blocks.length,
+					unique:     false,
+					maxWords:   null,
+					words:      null,
+					chars:      0,
+					fixed:      null,
+					movedFrom:  null,
+					color:      null
+				});
+			}
 			else {
-				newNumber = fixedBlock.newNumber + 0.1;
+				newNumber = refBlock.newNumber;
+				markGroup = refBlock.group;
 			}
 
 			// insert 'mark' block
@@ -2643,7 +2704,7 @@ wDiff.TextDiff = function (oldString, newString) {
 				chars:     0,
 				type:      'mark',
 				section:   null,
-				group:     fixedBlock.group,
+				group:     markGroup,
 				fixed:     true,
 				moved:     moved,
 				string:    ''
@@ -2651,11 +2712,11 @@ wDiff.TextDiff = function (oldString, newString) {
 
 			// set group color
 			movedGroup.color = color;
-			movedGroup.movedFrom = fixedBlock.group;
+			movedGroup.movedFrom = markGroup;
 			color ++;
 		}
 
-		// sort mark blocks in and update groups
+		// sort 'mark' blocks in and update groups
 		this.sortBlocks();
 
 		return;
@@ -2946,9 +3007,9 @@ wDiff.TextDiff = function (oldString, newString) {
 		var tagsStart = [];
 		var tagsEnd = [];
 		var i = 0;
-		var regExpMatch;
 
 		// save tag positions
+		var regExpMatch;
 		while ( (regExpMatch = regExpDiff.exec(html)) !== null ) {
 
 			// combine consecutive diff tags
@@ -2975,8 +3036,8 @@ wDiff.TextDiff = function (oldString, newString) {
 		var regExpBlank = /(<[^>]+>)*\s+/g;
 
 		// get line positions
-		var regExpMatch;
 		var lines = [];
+		var regExpMatch;
 		while ( (regExpMatch = regExpLine.exec(html)) !== null) {
 			lines.push(regExpMatch.index);
 		}
@@ -3285,7 +3346,7 @@ wDiff.TextDiff = function (oldString, newString) {
 		}
 		var dump = '\ni \toldBl \tnewBl \toldNm \tnewNm \toldSt \tcount \tuniq \twords \tchars \ttype \tsect \tgroup \tfixed \tmoved \tstring\n';
 		for (var i = 0; i < blocks.length; i ++) {
-			dump += i + ' \t' + blocks[i].oldBlock + ' \t' + blocks[i].newBlock + ' \t' + blocks[i].oldNumber + ' \t' + (blocks[i].newNumber || 'null').toString().substr(0, 6) + ' \t' + blocks[i].oldStart + ' \t' + blocks[i].count + ' \t' + blocks[i].unique + ' \t' + blocks[i].words + ' \t' + blocks[i].chars + ' \t' + blocks[i].type + ' \t' + blocks[i].section + ' \t' + blocks[i].group + ' \t' + blocks[i].fixed + ' \t' + blocks[i].moved + ' \t' + this.debugShortenString(blocks[i].string) + '\n';
+			dump += i + ' \t' + blocks[i].oldBlock + ' \t' + blocks[i].newBlock + ' \t' + blocks[i].oldNumber + ' \t' + blocks[i].newNumber + ' \t' + blocks[i].oldStart + ' \t' + blocks[i].count + ' \t' + blocks[i].unique + ' \t' + blocks[i].words + ' \t' + blocks[i].chars + ' \t' + blocks[i].type + ' \t' + blocks[i].section + ' \t' + blocks[i].group + ' \t' + blocks[i].fixed + ' \t' + blocks[i].moved + ' \t' + this.debugShortenString(blocks[i].string) + '\n';
 		}
 		console.log(text + ':\n' + dump);
 	};
