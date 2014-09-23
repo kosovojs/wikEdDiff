@@ -2609,9 +2609,6 @@ wDiff.TextDiff = function (oldString, newString) {
 			return comp;
 		});
 
-		// this.debugGroups('insertMarks after Groups');
-		this.debugBlocks('blocksOld', blocksOld);
-
 		// create lookup table: original to sorted
 		var lookupSorted = [];
 		for (var i = 0; i < blocksOld.length; i ++) {
