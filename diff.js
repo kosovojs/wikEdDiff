@@ -2,7 +2,7 @@
 
 // ==UserScript==
 // @name        wDiff
-// @version     1.1.3
+// @version     1.1.3a
 // @date        September 23, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
@@ -1299,14 +1299,16 @@ wDiff.TextDiff = function (oldString, newString) {
 						back = text.tokens[back].prev;
 
 						// stop at line break
-						if (wDiff.regExpSlideStop.test(text.tokens[front].token) === true) {
-							frontStop = front;
-							break;
-						}
+						if (front !== null) {
+							if (wDiff.regExpSlideStop.test(text.tokens[front].token) === true) {
+								frontStop = front;
+								break;
+							}
 
-						// stop at first word border (blank/word or word/blank)
-						if (wDiff.regExpSlideBorder.test(text.tokens[front].token) !== gapFrontBlankTest) {
-							frontStop = front;
+							// stop at first word border (blank/word or word/blank)
+							if (wDiff.regExpSlideBorder.test(text.tokens[front].token) !== gapFrontBlankTest) {
+								frontStop = front;
+							}
 						}
 					}
 				}
