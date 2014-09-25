@@ -2,7 +2,7 @@
 
 // ==UserScript==
 // @name        wikEd diff
-// @version     1.1.4
+// @version     1.1.5
 // @date        September 25, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
@@ -373,42 +373,19 @@ if (wDiff.htmartlDeleteSt === undefined) { wDiff.htmlDeleteStart = '<span class=
 if (wDiff.htmlDeleteStartBlank === undefined) { wDiff.htmlDeleteStartBlank = '<span class="wDiffDelete wDiffDeleteBlank" style="' + wDiff.styleDeleteBlank + '" title="−">'; }
 if (wDiff.htmlDeleteEnd === undefined) { wDiff.htmlDeleteEnd = '</span><!--wDiffDelete-->'; }
 
-if (wDiff.htmlBlockLeftStart === undefined) {
-	if (wDiff.coloredBlocks === false) {
-		wDiff.htmlBlockLeftStart = '<span class="wDiffBlockLeft" style="' + wDiff.styleBlockLeft + '" title="' + wDiff.symbolMarkLeft + '" id="wDiffBlock{number}"' + wDiff.blockEvent + '>';
-	}
-	else {
-		wDiff.htmlBlockLeftStart = '<span class="wDiffBlockLeft wDiffBlock wDiffBlock{class}" style="' + wDiff.styleBlockLeft + wDiff.styleBlock + '{block}" title="' + wDiff.symbolMarkLeft + '" id="wDiffBlock{number}"' + wDiff.blockEvent + '>';
-	}
-}
+if (wDiff.htmlBlockLeftStart === undefined) {	wDiff.htmlBlockLeftStart = '<span class="wDiffBlockLeft" style="' + wDiff.styleBlockLeft + '" title="' + wDiff.symbolMarkLeft + '" id="wDiffBlock{number}"' + wDiff.blockEvent + '>'; }
+if (wDiff.htmlBlockLeftColoredStart === undefined) {	wDiff.htmlBlockLeftColoredStart = '<span class="wDiffBlockLeft wDiffBlock wDiffBlock{class}" style="' + wDiff.styleBlockLeft + wDiff.styleBlock + '{block}" title="' + wDiff.symbolMarkLeft + '" id="wDiffBlock{number}"' + wDiff.blockEvent + '>'; }
 if (wDiff.htmlBlockLeftEnd === undefined) { wDiff.htmlBlockLeftEnd = '</span><!--wDiffBlockLeft-->'; }
 
-if (wDiff.htmlBlockRightStart === undefined) {
-	if (wDiff.coloredBlocks === false) {
-		wDiff.htmlBlockRightStart = '<span class="wDiffBlockRight" style="' + wDiff.styleBlockRight + '" title="' + wDiff.symbolMarkRight + '" id="wDiffBlock{number}"' + wDiff.blockEvent + '>';
-	}
-	else {
-		wDiff.htmlBlockRightStart = '<span class="wDiffBlockRight wDiffBlock wDiffBlock{class}" style="' + wDiff.styleBlockRight + wDiff.styleBlock + '{block}" title="' + wDiff.symbolMarkRight + '" id="wDiffBlock{number}"' + wDiff.blockEvent + '>';
-	}
-}
+if (wDiff.htmlBlockRightStart === undefined) { wDiff.htmlBlockRightStart = '<span class="wDiffBlockRight" style="' + wDiff.styleBlockRight + '" title="' + wDiff.symbolMarkRight + '" id="wDiffBlock{number}"' + wDiff.blockEvent + '>'; }
+if (wDiff.htmlBlockRightColoredStart === undefined) { wDiff.htmlBlockRightColoredStart = '<span class="wDiffBlockRight wDiffBlock wDiffBlock{class}" style="' + wDiff.styleBlockRight + wDiff.styleBlock + '{block}" title="' + wDiff.symbolMarkRight + '" id="wDiffBlock{number}"' + wDiff.blockEvent + '>'; }
 if (wDiff.htmlBlockRightEnd === undefined) { wDiff.htmlBlockRightEnd = '</span><!--wDiffBlockRight-->'; }
 
-if (wDiff.htmlMarkLeft === undefined) {
-	if (wDiff.coloredBlocks === false) {
-		wDiff.htmlMarkLeft = '<span class="wDiffMarkLeft" style="' + wDiff.styleMarkLeft + '"{title} id="wDiffMark{number}"' + wDiff.blockEvent + '></span><!--wDiffMarkLeft-->';
-	}
-	else {
-		wDiff.htmlMarkLeft = '<span class="wDiffMarkLeft wDiffMark wDiffMark{class}" style="' + wDiff.styleMarkLeft + wDiff.styleMark + '{mark}"{title} id="wDiffMark{number}"' + wDiff.blockEvent + '></span><!--wDiffMarkLeft-->';
-	}
-}
-if (wDiff.htmlMarkRight === undefined) {
-	if (wDiff.coloredBlocks === false) {
-		wDiff.htmlMarkRight = '<span class="wDiffMarkRight" style="' + wDiff.styleMarkRight + '"{title} id="wDiffMark{number}"' + wDiff.blockEvent + '></span><!--wDiffMarkRight-->';
-	}
-	else {
-		wDiff.htmlMarkRight = '<span class="wDiffMarkRight wDiffMark wDiffMark{class}" style="' + wDiff.styleMarkRight + wDiff.styleMark + '{mark}"{title} id="wDiffMark{number}"' + wDiff.blockEvent + '></span><!--wDiffMarkRight-->';
-	}
-}
+if (wDiff.htmlMarkLeft === undefined) { wDiff.htmlMarkLeft = '<span class="wDiffMarkLeft" style="' + wDiff.styleMarkLeft + '"{title} id="wDiffMark{number}"' + wDiff.blockEvent + '></span><!--wDiffMarkLeft-->'; }
+if (wDiff.htmlMarkLeftColored === undefined) { wDiff.htmlMarkLeftColored = '<span class="wDiffMarkLeft wDiffMark wDiffMark{class}" style="' + wDiff.styleMarkLeft + wDiff.styleMark + '{mark}"{title} id="wDiffMark{number}"' + wDiff.blockEvent + '></span><!--wDiffMarkLeft-->'; }
+
+if (wDiff.htmlMarkRight === undefined) { wDiff.htmlMarkRight = '<span class="wDiffMarkRight" style="' + wDiff.styleMarkRight + '"{title} id="wDiffMark{number}"' + wDiff.blockEvent + '></span><!--wDiffMarkRight-->'; }
+if (wDiff.htmlMarkRightColored === undefined) { wDiff.htmlMarkRightColored = '<span class="wDiffMarkRight wDiffMark wDiffMark{class}" style="' + wDiff.styleMarkRight + wDiff.styleMark + '{mark}"{title} id="wDiffMark{number}"' + wDiff.blockEvent + '></span><!--wDiffMarkRight-->'; }
 
 if (wDiff.htmlNewline === undefined) { wDiff.htmlNewline = '<span class="wDiffNewline" style="' + wDiff.styleNewline + '">\n</span>'; }
 if (wDiff.htmlTab === undefined) { wDiff.htmlTab = '<span class="wDiffTab" style="' + wDiff.styleTab + '"><span class="wDiffTabSymbol" style="' + wDiff.styleTabSymbol + '"></span>\t</span>'; }
@@ -2785,10 +2762,20 @@ wDiff.TextDiff = function (oldString, newString) {
 			if (version != 'old') {
 				var html = '';
 				if (moveDir == 'left') {
-					html = this.htmlCustomize(wDiff.htmlBlockLeftStart, color);
+					if (wDiff.coloredBlocks === true) {
+						html = this.htmlCustomize(wDiff.htmlBlockLeftColoredStart, color);
+					}
+					else {
+						html = this.htmlCustomize(wDiff.htmlBlockLeftStart, color);
+					}
 				}
 				else if (moveDir == 'right') {
-					html = this.htmlCustomize(wDiff.htmlBlockRightStart, color);
+					if (wDiff.coloredBlocks === true) {
+						html = this.htmlCustomize(wDiff.htmlBlockRightColoredStart, color);
+					}
+					else {
+						html = this.htmlCustomize(wDiff.htmlBlockRightStart, color);
+					}
 				}
 				htmlFrags.push(html);
 			}
@@ -2861,10 +2848,20 @@ wDiff.TextDiff = function (oldString, newString) {
 						string = this.htmlFormatBlock(string);
 						if (version == 'old') {
 							if (movedGroup.blockStart < groupsSort[group].blockStart) {
-								html = this.htmlCustomize(wDiff.htmlBlockLeftStart, markColor) + string + wDiff.htmlBlockLeftEnd;
+								if (wDiff.coloredBlocks === true) {
+									html = this.htmlCustomize(wDiff.htmlBlockLeftColoredStart, markColor) + string + wDiff.htmlBlockLeftEnd;
+								}
+								else {
+									html = this.htmlCustomize(wDiff.htmlBlockLeftStart, markColor) + string + wDiff.htmlBlockLeftEnd;
+								}
 							}
 							else {
-								html = this.htmlCustomize(wDiff.htmlBlockRightStart, markColor) + string + wDiff.htmlBlockRightEnd;
+								if (wDiff.coloredBlocks === true) {
+									html = this.htmlCustomize(wDiff.htmlBlockRightColoredStart, markColor) + string + wDiff.htmlBlockRightEnd;
+								}
+								else {
+									html = this.htmlCustomize(wDiff.htmlBlockRightStart, markColor) + string + wDiff.htmlBlockRightEnd;
+								}
 							}
 						}
 						else {
@@ -2880,10 +2877,20 @@ wDiff.TextDiff = function (oldString, newString) {
 					// display as mark, get mark direction
 					else {
 						if (movedGroup.blockStart < groupsSort[group].blockStart) {
-							html = this.htmlCustomize(wDiff.htmlMarkLeft, markColor, string);
+							if (wDiff.coloredBlocks === true) {
+								html = this.htmlCustomize(wDiff.htmlMarkLeftColored, markColor, string);
+							}
+							else {
+								html = this.htmlCustomize(wDiff.htmlMarkLeft, markColor, string);
+							}
 						}
 						else {
-							html = this.htmlCustomize(wDiff.htmlMarkRight, markColor, string);
+							if (wDiff.coloredBlocks === true) {
+								html = this.htmlCustomize(wDiff.htmlMarkRightColored, markColor, string);
+							}
+							else {
+								html = this.htmlCustomize(wDiff.htmlMarkRight, markColor, string);
+							}
 						}
 					}
 				}
@@ -3327,9 +3334,9 @@ wDiff.TextDiff = function (oldString, newString) {
 	//   called from: .diff(), .shortenOutput()
 
 	this.htmlFormat = function () {
-
+console.trace();
 		this.html = this.html.replace(/\t/g, wDiff.htmlTab);
-		this.html = wDiff.htmlContainerStart + wDiff.htmlFragmentStart + this.html + wDiff.htmlFragmentEnd + wDiff.htmlContainerEnd;
+		this.html = wDiff.htmlContainerStart + this.html + wDiff.htmlContainerEnd;
 		return;
 	};
 
