@@ -1,9 +1,9 @@
 // <syntaxhighlight lang="JavaScript">
 
 // ==UserScript==
-// @name        wDiff
-// @version     1.1.3a
-// @date        September 23, 2014
+// @name        wikEd diff
+// @version     1.1.4
+// @date        September 25, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
 // @source      https://en.wikipedia.org/wiki/User:Cacycle/diff.js
@@ -107,7 +107,7 @@ class TextDiff:    diff object
 */
 
 // JSHint options: W004: is already defined, W100: character may get silently deleted
-/* jshint -W004, -W100, newcap: false, browser: true, jquery: true, sub: true, bitwise: true, curly: true, evil: true, forin: true, freeze: true, globalstrict: true, immed: true, latedef: true, loopfunc: true, quotmark: single, strict: true, undef: true */
+/* jshint -W004, -W100, newcap: true, browser: true, jquery: true, sub: true, bitwise: true, curly: true, evil: true, forin: true, freeze: true, globalstrict: true, immed: true, latedef: true, loopfunc: true, quotmark: single, strict: true, undef: true */
 /* global console */
 
 // turn on ECMAScript 5 strict mode
@@ -125,31 +125,34 @@ var WED;
 // core diff settings
 //
 
+// Show complete unshortened diff text
+if (wDiff.fullDiff === undefined) { wDiff.fullDiff = false; }
+
 // enable block move layout with highlighted blocks and marks at their original positions
 if (wDiff.showBlockMoves === undefined) { wDiff.showBlockMoves = true; }
 
-// further resolve replacements character-wise from start and end
+// refine word-based to character-based diff
 if (wDiff.charDiff === undefined) { wDiff.charDiff = true; }
 
 // enable recursive diff to resolve problematic sequences
 if (wDiff.recursiveDiff === undefined) { wDiff.recursiveDiff = true; }
 
-// unlink blocks if too short and too common
+// reject blocks if they are too short and their words are not unique
 if (wDiff.unlinkBlocks === undefined) { wDiff.unlinkBlocks = true; }
 
-// minimal number of real words for a moved block
+// do not reject blocks if longer than this number of real words
 if (wDiff.blockMinLength === undefined) { wDiff.blockMinLength = 3; }
 
-// display blocks in different colors
+// display blocks in differing colors (rainbow color scheme)
 if (wDiff.coloredBlocks === undefined) { wDiff.coloredBlocks = false; }
 
-// show debug infos and stats
+// show debug infos and stats (block and group data object) in browser console
 if (wDiff.debug === undefined) { wDiff.debug = false; }
 
-// show debug timing results
-if (wDiff.debugTime === undefined) { wDiff.debugTime = false; }
+// show timing results in browser console
+if (wDiff.timer === undefined) { wDiff.timer = false; }
 
-// run unit tests
+// run unit tests to prove correct working, display results in browser console
 if (wDiff.unitTesting === undefined) { wDiff.unitTesting = false; }
 
 // UniCode letter support for regexps, from http://xregexp.com/addons/unicode/unicode-base.js v1.0.0
@@ -302,7 +305,7 @@ if (wDiff.stylesheet === undefined) {
 	// tab
 	'.wDiffTab { position: relative; }' +
 	'.wDiffTabSymbol { position: absolute; top: -0.2em; }' +
-	'.wDiffTabSymbol:before { content: "→"; font-size: smaller; color: transparent; color: #ccc; }' +
+	'.wDiffTabSymbol:before { content: "→"; font-size: smaller; color: #ccc; }' +
 	'.wDiffBlockLeft .wDiffTabSymbol:before, .wDiffBlockRight .wDiffTabSymbol:before { color: #aaa; }' +
 	'.wDiffBlockHighlight .wDiffTabSymbol:before { color: #aaa; }' +
 	'.wDiffInsert .wDiffTabSymbol:before { color: #aaa; }' +
@@ -436,6 +439,9 @@ if (wDiff.blockHandler === undefined) { wDiff.blockHandler = function (event, el
 	}
 
 	// get mark/block elements
+	if (wDiff.showBlockMoves === false) {
+		return;
+	}
 	var number = element.id.replace(/\D/g, '');
 	var block = document.getElementById('wDiffBlock' + number);
 	var mark = document.getElementById('wDiffMark' + number);
@@ -454,16 +460,24 @@ if (wDiff.blockHandler === undefined) { wDiff.blockHandler = function (event, el
 		element.onmouseout = null;
 		element.onmouseover = function (event) { wDiff.blockHandler(event, element, 'mouseover'); };
 
-		// getElementsByClassName
-		var container = document.getElementById('wDiffContainer');
-		var spans = container.getElementsByTagName('span');
-		for (var i = 0; i < spans.length; i ++) {
-			if ( ( (spans[i] != block) && (spans[i] != mark) ) || (type != 'click') ) {
-				if (spans[i].className.indexOf(' wDiffBlockHighlight') != -1) {
-					spans[i].className = spans[i].className.replace(/ wDiffBlockHighlight/g, '');
-				}
-				else if (spans[i].className.indexOf(' wDiffMarkHighlight') != -1) {
-					spans[i].className = spans[i].className.replace(/ wDiffMarkHighlight/g, '');
+		// reset, allow outside container (e.g. legend)
+		if (type != 'click') {
+			block.className = block.className.replace(/wDiffBlockHighlight/g, '');
+			mark.className = mark.className.replace(/wDiffMarkHighlight/g, '');
+
+			// getElementsByClassName
+			var container = document.getElementById('wDiffContainer');
+			if (container !== null) {
+				var spans = container.getElementsByTagName('span');
+				for (var i = 0; i < spans.length; i ++) {
+					if ( (spans[i] != block) && (spans[i] != mark) ) {
+						if (spans[i].className.indexOf(' wDiffBlockHighlight') != -1) {
+							spans[i].className = spans[i].className.replace(/ wDiffBlockHighlight/g, '');
+						}
+						else if (spans[i].className.indexOf(' wDiffMarkHighlight') != -1) {
+							spans[i].className = spans[i].className.replace(/ wDiffMarkHighlight/g, '');
+						}
+					}
 				}
 			}
 		}
@@ -549,7 +563,7 @@ wDiff.init = function () {
 
 // wDiff.diff(): main method of wDiff, runs the diff and shortens the output
 //   called from: user land
-//   calls: new TextDiff, TextDiff.shortenOutput(), this.unitTests()
+//   calls: new TextDiff, TextDiff.shortenOutput(), TextDiff.htmlFormat(), this.unitTests()
 
 wDiff.diff = function (oldString, newString, full) {
 
@@ -563,7 +577,7 @@ wDiff.diff = function (oldString, newString, full) {
 	wDiff.ShortenOutput = wDiff.textDiff.shortenOutput;
 
 	// start timer
-	if (wDiff.debugTime === true) {
+	if (wDiff.timer === true) {
 		console.time('diff');
 	}
 
@@ -571,28 +585,33 @@ wDiff.diff = function (oldString, newString, full) {
 	textDiff.diff();
 
 	// start timer
-	if (wDiff.debugTime === true) {
+	if (wDiff.timer === true) {
 		console.timeEnd('diff');
 	}
 
 	// shorten output
-	if (full !== true) {
+	if ( ( (full !== undefined) && (full !== true) ) || ( (full === undefined) && (wDiff.fullDiff !== true) ) ) {
 
 		// start timer
-		if (wDiff.debugTime === true) {
+		if (wDiff.timer === true) {
 			console.time('shorten');
 		}
 
 		textDiff.shortenOutput();
 
 		// stop timer
-		if (wDiff.debugTime === true) {
+		if (wDiff.timer === true) {
 			console.timeEnd('shorten');
 		}
 	}
 
+	// markup tabs, add container
+	else {
+		textDiff.htmlFormat();
+	}
+
 	// stop timer
-	if (wDiff.debugTime === true) {
+	if (wDiff.timer === true) {
 		console.timeEnd('diff');
 	}
 
@@ -611,7 +630,7 @@ wDiff.diff = function (oldString, newString, full) {
 wDiff.unitTests = function (textDiff) {
 
 	// start timer
-	if (wDiff.debugTime === true) {
+	if (wDiff.timer === true) {
 		console.time('unit tests');
 	}
 
@@ -651,7 +670,7 @@ wDiff.unitTests = function (textDiff) {
 	textDiff.html = html;
 
 	// stop timer
-	if (wDiff.debugTime === true) {
+	if (wDiff.timer === true) {
 		console.timeEnd('unit tests');
 	}
 	return;
@@ -1354,7 +1373,7 @@ wDiff.TextDiff = function (oldString, newString) {
 	this.calculateDiff = function (symbols, level, repeat, recurse, newStart, newEnd, oldStart, oldEnd, recursionLevel) {
 
 		// start timer
-		if ( (wDiff.debugTime === true) && (repeat !== true) && (recursionLevel === undefined) ) {
+		if ( (wDiff.timer === true) && (repeat !== true) && (recursionLevel === undefined) ) {
 			console.time(level);
 		}
 
@@ -1783,7 +1802,7 @@ wDiff.TextDiff = function (oldString, newString) {
 		}
 
 		// stop timer
-		if ( (wDiff.debugTime === true) && (repeat !== true) && (recursionLevel === 0) ) {
+		if ( (wDiff.timer === true) && (repeat !== true) && (recursionLevel === 0) ) {
 			console.timeEnd(level);
 		}
 		return;
@@ -2887,9 +2906,6 @@ wDiff.TextDiff = function (oldString, newString) {
 		// join fragments
 		this.html = htmlFrags.join('');
 
-		// markup newlines and spaces in blocks
-		this.htmlFormat();
-
 		return;
 	};
 
@@ -2974,18 +2990,6 @@ wDiff.TextDiff = function (oldString, newString) {
 	};
 
 
-	// TextDiff.htmlFormat(): markup tabs, add container
-	//   changes: .diff
-	//   called from: .diff(), .assembleDiff()
-
-	this.htmlFormat = function () {
-
-		this.html = this.html.replace(/\t/g, wDiff.htmlTab);
-		this.html = wDiff.htmlContainerStart + wDiff.htmlFragmentStart + this.html + wDiff.htmlFragmentEnd + wDiff.htmlContainerEnd;
-		return;
-	};
-
-
 	// TextDiff.shortenOutput(): shorten diff html by removing unchanged sections
 	// input: diff html string from .diff()
 	// returns: shortened html with removed unchanged passages indicated by (...) or separator
@@ -2994,12 +2998,6 @@ wDiff.TextDiff = function (oldString, newString) {
 
 		var html = this.html;
 		var diff = '';
-
-		// remove container by non-regExp replace
-		html = html.replace(wDiff.htmlContainerStart, '');
-		html = html.replace(wDiff.htmlFragmentStart, '');
-		html = html.replace(wDiff.htmlFragmentEnd, '');
-		html = html.replace(wDiff.htmlContainerEnd, '');
 
 		// scan for diff html tags
 		var regExpDiff = /<\w+\b[^>]*\bclass="[^">]*?\bwDiff(MarkLeft|MarkRight|BlockLeft|BlockRight|Delete|Insert)\b[^">]*"[^>]*>(.|\n)*?<!--wDiff\1-->/g;
@@ -3315,11 +3313,23 @@ wDiff.TextDiff = function (oldString, newString) {
 			// add fragment wrapper
 			diff += wDiff.htmlFragmentStart + fragment + wDiff.htmlFragmentEnd;
 		}
-
-		// add diff wrapper
-		diff = wDiff.htmlContainerStart + diff + wDiff.htmlContainerEnd;
-
 		this.html = diff;
+
+		// markup tabs, add container
+		this.htmlFormat();
+
+		return;
+	};
+
+
+	// TextDiff.htmlFormat(): markup tabs, add container
+	//   changes: .diff
+	//   called from: .diff(), .shortenOutput()
+
+	this.htmlFormat = function () {
+
+		this.html = this.html.replace(/\t/g, wDiff.htmlTab);
+		this.html = wDiff.htmlContainerStart + wDiff.htmlFragmentStart + this.html + wDiff.htmlFragmentEnd + wDiff.htmlContainerEnd;
 		return;
 	};
 
