@@ -2,7 +2,7 @@
 
 // ==UserScript==
 // @name        wikEd diff
-// @version     1.1.5
+// @version     1.1.6
 // @date        September 25, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
@@ -125,13 +125,13 @@ var WED;
 // core diff settings
 //
 
-// Show complete unshortened diff text
+// show complete un-clipped diff text
 if (wDiff.fullDiff === undefined) { wDiff.fullDiff = false; }
 
 // enable block move layout with highlighted blocks and marks at their original positions
 if (wDiff.showBlockMoves === undefined) { wDiff.showBlockMoves = true; }
 
-// refine word-based to character-based diff
+// enable character-refined diff
 if (wDiff.charDiff === undefined) { wDiff.charDiff = true; }
 
 // enable recursive diff to resolve problematic sequences
@@ -140,7 +140,7 @@ if (wDiff.recursiveDiff === undefined) { wDiff.recursiveDiff = true; }
 // reject blocks if they are too short and their words are not unique
 if (wDiff.unlinkBlocks === undefined) { wDiff.unlinkBlocks = true; }
 
-// do not reject blocks if longer than this number of real words
+// reject blocks if shorter than this number of real words
 if (wDiff.blockMinLength === undefined) { wDiff.blockMinLength = 3; }
 
 // display blocks in differing colors (rainbow color scheme)
@@ -297,6 +297,7 @@ if (wDiff.stylesheet === undefined) {
 
 	// newline
 	'.wDiffNewline:before { content: "¶"; color: transparent; }' +
+	'.wDiffBlockLeft:hover .wDiffNewline:before, .wDiffBlockRight:hover .wDiffNewline:before { color: #aaa; }' +
 	'.wDiffBlockHighlight .wDiffNewline:before { color: transparent; }' +
 	'.wDiffBlockHighlight:hover .wDiffNewline:before { color: #ccc; }' +
 	'.wDiffBlockHighlight:hover .wDiffInsert .wDiffNewline:before, .wDiffInsert:hover .wDiffNewline:before { color: #999; }' +
@@ -315,10 +316,12 @@ if (wDiff.stylesheet === undefined) {
 	'.wDiffSpace { position: relative; }' +
 	'.wDiffSpaceSymbol { position: absolute; top: -0.2em; left: -0.05em; }' +
 	'.wDiffSpaceSymbol:before { content: "·"; color: transparent; }' +
+	'.wDiffBlockLeft:hover .wDiffSpaceSymbol:before, .wDiffBlockRight:hover .wDiffSpaceSymbol:before { color: #999; }' +
 	'.wDiffBlockHighlight .wDiffSpaceSymbol:before { color: transparent; }' +
 	'.wDiffBlockHighlight:hover .wDiffSpaceSymbol:before { color: #ddd; }' +
 	'.wDiffBlockHighlight:hover .wDiffInsert .wDiffSpaceSymbol:before, .wDiffInsert:hover .wDiffSpaceSymbol:before { color: #888; }' +
 	'.wDiffBlockHighlight:hover .wDiffDelete .wDiffSpaceSymbol:before, .wDiffDelete:hover .wDiffSpaceSymbol:before { color: #999; }' +
+
 
 	// error
 	'.wDiffError .wDiffContainer, .wDiffError .wDiffFragment, .wDiffError .wDiffNoChange { background: #faa; }';
@@ -3334,7 +3337,7 @@ wDiff.TextDiff = function (oldString, newString) {
 	//   called from: .diff(), .shortenOutput()
 
 	this.htmlFormat = function () {
-console.trace();
+
 		this.html = this.html.replace(/\t/g, wDiff.htmlTab);
 		this.html = wDiff.htmlContainerStart + this.html + wDiff.htmlContainerEnd;
 		return;
