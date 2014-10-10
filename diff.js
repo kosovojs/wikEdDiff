@@ -2,7 +2,7 @@
 
 // ==UserScript==
 // @name        wikEd diff
-// @version     1.2.0
+// @version     1.2.1
 // @date        October 09, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
@@ -761,11 +761,9 @@ var WikEdDiff = function () {
 		if ( this.newText.text == this.oldText.text ) {
 			this.html =
 				this.config.htmlCode.containerStart +
-				this.config.htmlCode.fragmentStart +
 				this.config.htmlCode.noChangeStart +
 				this.htmlEscape( this.config.msg['wiked-diff-empty'] ) +
 				this.config.htmlCode.noChangeEnd +
-				this.config.htmlCode.fragmentEnd +
 				this.config.htmlCode.containerEnd;
 			return this.html;
 		}
@@ -949,11 +947,9 @@ var WikEdDiff = function () {
 		if ( this.html === '' ) {
 			this.html =
 				this.config.htmlCode.containerStart +
-				this.config.htmlCode.fragmentStart +
 				this.config.htmlCode.noChangeStart +
 				this.htmlEscape( this.config.msg['wiked-diff-empty'] ) +
 				this.config.htmlCode.noChangeEnd +
-				this.config.htmlCode.fragmentEnd +
 				this.config.htmlCode.containerEnd;
 		}
 
@@ -3279,10 +3275,7 @@ var WikEdDiff = function () {
 
 		// No change, only one unchanged block in containers
 		if ( ( fragments.length == 5 ) && ( fragments[2].type == '=' ) ) {
-			this.html =
-				this.config.htmlCode.noChangeStart +
-				this.htmlEscape( this.config.msg['wiked-diff-empty'] ) +
-				this.config.htmlCode.noChangeEnd;
+			this.html = '';
 			return;
 		}
 
