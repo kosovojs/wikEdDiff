@@ -3,7 +3,7 @@
 // ==UserScript==
 // @name        wikEd diff
 // @version     1.2.1
-// @date        October 09, 2014
+// @date        October 14, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
 // @source      https://en.wikipedia.org/wiki/User:Cacycle/diff.js
@@ -11,12 +11,12 @@
 // @license     released into the public domain
 // ==/UserScript==
 
-/*
+/**
  * wikEd diff: inline-style difference engine with block move support
  *
- * Improved JavaScript diff library that returns html/css-formatted new text version with highlighted
- * deletions, insertions, and block moves. It is compatible with all browsers and is not dependent on
- * external libraries.
+ * Improved JavaScript diff library that returns html/css-formatted new text version with
+ * highlighted deletions, insertions, and block moves. It is compatible with all browsers and is
+ * not dependent on external libraries.
  *
  * WikEdDiff.php and the JavaScript library wikEd diff are synced one-to-one ports. Changes and
  * fixes are to be applied to both versions.
@@ -25,9 +25,9 @@
  * JavaScript online tool: http://cacycle.altervista.org/wikEd-diff-tool.html
  * MediaWiki extension: https://www.mediawiki.org/wiki/Extension:wikEdDiff
  *
- * This difference engine applies a word-based algorithm that uses unique words as anchor points to
- * identify matching text and moved blocks (Paul Heckel: A technique for isolating differences between
- * files. Communications of the ACM 21(4):264 (1978)).
+ * This difference engine applies a word-based algorithm that uses unique words as anchor points
+ * to identify matching text and moved blocks (Paul Heckel: A technique for isolating differences
+ * between files. Communications of the ACM 21(4):264 (1978)).
  *
  * Additional features:
  *
@@ -71,85 +71,87 @@
  *   .oldText              old text
  *   .html                 diff html
  *   .error                  flag: result has not passed unit tests
+ *   .bordersDown[]        linked region borders downwards, [new index, old index]
+ *   .bordersUp[]          linked region borders upwards, [new index, old index]
+ *   .symbols:             symbols table for whole text at all refinement levels
+ *     .token[]              hash table of parsed tokens for passes 1 - 3, points to symbol[i]
+ *     .symbol[]:            array of objects that hold token counters and pointers:
+ *       .newCount             new text token counter (NC)
+ *       .oldCount             old text token counter (OC)
+ *       .newToken             token index in text.newText.tokens
+ *       .oldToken             token index in text.oldText.tokens
+ *     .linked               flag: at least one unique token pair has been linked
  *
- * symbols:              object for symbols table data
- *   .token[]              hash table of parsed tokens for passes 1 - 3, points to symbol[i]
- *   .symbol[]:            array of objects that hold token counters and pointers:
- *     .newCount             new text token counter (NC)
- *     .oldCount             old text token counter (OC)
- *     .newToken             token index in text.newText.tokens
- *     .oldToken             token index in text.oldText.tokens
- *   .linked               flag: at least one unique token pair has been linked
+ *   .blocks[]:            array, block data (consecutive text tokens) in new text order
+ *     .oldBlock             number of block in old text order
+ *     .newBlock             number of block in new text order
+ *     .oldNumber            old text token number of first token
+ *     .newNumber            new text token number of first token
+ *     .oldStart             old text token index of first token
+ *     .count                number of tokens
+ *     .unique               contains unique linked token
+ *     .words                word count
+ *     .chars                char length
+ *     .type                 '=', '-', '+', '|' (same, deletion, insertion, mark)
+ *     .section              section number
+ *     .group                group number of block
+ *     .fixed                belongs to a fixed (not moved) group
+ *     .moved                moved block group number corresponding with mark block
+ *     .text                 text of block tokens
  *
- *   .blocks[]:          array, block data (consecutive text tokens) in new text order
- *     .oldBlock           number of block in old text order
- *     .newBlock           number of block in new text order
- *     .oldNumber          old text token number of first token
- *     .newNumber          new text token number of first token
- *     .oldStart           old text token index of first token
- *     .count              number of tokens
- *     .unique             contains unique matched token
- *     .words              word count
- *     .chars              char length
- *     .type               '=', '-', '+', '|' (same, deletion, insertion, mark)
- *     .section            section number
- *     .group              group number of block
- *     .fixed              belongs to a fixed (not moved) group
- *     .moved              moved block group number corresponding with mark block
- *     .text               text of block tokens
- *
- *   .sections[]:        array, block sections with no block move crosses outside a section
- *     .blockStart         first block in section
- *     .blockEnd           last block in section
+ *   .sections[]:          array, block sections with no block move crosses outside a section
+ *     .blockStart           first block in section
+ *     .blockEnd             last block in section
 
- *   .groups[]:          array, section blocks that are consecutive in old text order
- *     .oldNumber          first block oldNumber
- *     .blockStart         first block index
- *     .blockEnd           last block index
- *     .unique             contains unique matched token
- *     .maxWords           word count of longest block
- *     .words              word count
- *     .chars              char count
- *     .fixed              not moved from original position
- *     .movedFrom          group position this group has been moved from
- *     .color              color number of moved group
+ *   .groups[]:            array, section blocks that are consecutive in old text order
+ *     .oldNumber            first block oldNumber
+ *     .blockStart           first block index
+ *     .blockEnd             last block index
+ *     .unique               contains unique linked token
+ *     .maxWords             word count of longest block
+ *     .words                word count
+ *     .chars                char count
+ *     .fixed                not moved from original position
+ *     .movedFrom            group position this group has been moved from
+ *     .color                color number of moved group
  *
- *   .fragments[]:       diff fragment list ready for markup, abstraction layer for customization
- *     .text               block or mark text
- *     .color              moved block or mark color number
- *     .type               '=', '-', '+'   same, deletion, insertion
- *                         '<', '>'        mark left, mark right
- *                         '(<', '(>', ')' block start and end
- *                         '~', ' ~', '~ ' omission indicators
- *                         '[', ']', ','   fragment start and end, fragment separator
- *                         '{', '}'        container start and end
+ *   .fragments[]:         diff fragment list ready for markup, abstraction layer for customization
+ *     .text                 block or mark text
+ *     .color                moved block or mark color number
+ *     .type                 '=', '-', '+'   same, deletion, insertion
+ *                           '<', '>'        mark left, mark right
+ *                           '(<', '(>', ')' block start and end
+ *                           '~', ' ~', '~ ' omission indicators
+ *                           '[', ']', ','   fragment start and end, fragment separator
+ *                           '{', '}'        container start and end
  *
  */
 
-
 // JSHint options
-/* jshint -W004, -W100, newcap: true, browser: true, jquery: true, sub: true, bitwise: true, curly: true, evil: true, forin: true, freeze: true, globalstrict: true, immed: true, latedef: true, loopfunc: true, quotmark: single, strict: true, undef: true */
+/* jshint -W004, -W100, newcap: true, browser: true, jquery: true, sub: true, bitwise: true,
+	curly: true, evil: true, forin: true, freeze: true, globalstrict: true, immed: true,
+	latedef: true, loopfunc: true, quotmark: single, strict: true, undef: true */
 /* global console */
 
 // Turn on ECMAScript 5 strict mode
 'use strict';
 
-/** Define global objects */
+/** Define global objects. */
 var wikEdDiffConfig;
 var WED;
 
 
 /**
- * wikEd diff main class
+ * wikEd diff main class.
  *
  * @class WikEdDiff
  */
 var WikEdDiff = function () {
 
-	/** @var array config Configuration and customization settings */
+	/** @var array config Configuration and customization settings. */
 	this.config = {
 
-		/** Core diff settings (with default values) */
+		/** Core diff settings (with default values). */
 
 		/**
 		 * @var bool config.fullDiff
@@ -159,7 +161,7 @@ var WikEdDiff = function () {
 
 		/**
 		 * @var bool config.showBlockMoves
-		 *   Enable block move layout with highlighted blocks and marks at their original positions (true)
+		 *   Enable block move layout with highlighted blocks and marks at the original positions (true)
 		 */
 		'showBlockMoves': true,
 
@@ -168,6 +170,12 @@ var WikEdDiff = function () {
 		 *   Enable character-refined diff (true)
 		 */
 		'charDiff': true,
+
+		/**
+		 * @var bool config.repeatedDiff
+		 *   Enable repeated diff to resolve problematic sequences (true)
+		 */
+		'repeatedDiff': true,
 
 		/**
 		 * @var bool config.recursiveDiff
@@ -220,7 +228,7 @@ var WikEdDiff = function () {
 
 		/**
 		 * @var bool config.debug
-		 *   Show debug infos and stats (block, group, and fragment data objects) in debug console (false)
+		 *   Show debug infos and stats (block, group, and fragment data) in debug console (false)
 		 */
 		'debug': false,
 
@@ -236,10 +244,47 @@ var WikEdDiff = function () {
 		 */
 		'unitTesting': false,
 
-		/** RegExp character classes */
+		/** RegExp character classes. */
 
-		// UniCode letter support for regexps, from http://xregexp.com/addons/unicode/unicode-base.js v1.0.0
-		'regExpLetters': 'a-zA-Z0-9' + '00AA00B500BA00C0-00D600D8-00F600F8-02C102C6-02D102E0-02E402EC02EE0370-037403760377037A-037D03860388-038A038C038E-03A103A3-03F503F7-0481048A-05270531-055605590561-058705D0-05EA05F0-05F20620-064A066E066F0671-06D306D506E506E606EE06EF06FA-06FC06FF07100712-072F074D-07A507B107CA-07EA07F407F507FA0800-0815081A082408280840-085808A008A2-08AC0904-0939093D09500958-09610971-09770979-097F0985-098C098F09900993-09A809AA-09B009B209B6-09B909BD09CE09DC09DD09DF-09E109F009F10A05-0A0A0A0F0A100A13-0A280A2A-0A300A320A330A350A360A380A390A59-0A5C0A5E0A72-0A740A85-0A8D0A8F-0A910A93-0AA80AAA-0AB00AB20AB30AB5-0AB90ABD0AD00AE00AE10B05-0B0C0B0F0B100B13-0B280B2A-0B300B320B330B35-0B390B3D0B5C0B5D0B5F-0B610B710B830B85-0B8A0B8E-0B900B92-0B950B990B9A0B9C0B9E0B9F0BA30BA40BA8-0BAA0BAE-0BB90BD00C05-0C0C0C0E-0C100C12-0C280C2A-0C330C35-0C390C3D0C580C590C600C610C85-0C8C0C8E-0C900C92-0CA80CAA-0CB30CB5-0CB90CBD0CDE0CE00CE10CF10CF20D05-0D0C0D0E-0D100D12-0D3A0D3D0D4E0D600D610D7A-0D7F0D85-0D960D9A-0DB10DB3-0DBB0DBD0DC0-0DC60E01-0E300E320E330E40-0E460E810E820E840E870E880E8A0E8D0E94-0E970E99-0E9F0EA1-0EA30EA50EA70EAA0EAB0EAD-0EB00EB20EB30EBD0EC0-0EC40EC60EDC-0EDF0F000F40-0F470F49-0F6C0F88-0F8C1000-102A103F1050-1055105A-105D106110651066106E-10701075-1081108E10A0-10C510C710CD10D0-10FA10FC-1248124A-124D1250-12561258125A-125D1260-1288128A-128D1290-12B012B2-12B512B8-12BE12C012C2-12C512C8-12D612D8-13101312-13151318-135A1380-138F13A0-13F41401-166C166F-167F1681-169A16A0-16EA1700-170C170E-17111720-17311740-17511760-176C176E-17701780-17B317D717DC1820-18771880-18A818AA18B0-18F51900-191C1950-196D1970-19741980-19AB19C1-19C71A00-1A161A20-1A541AA71B05-1B331B45-1B4B1B83-1BA01BAE1BAF1BBA-1BE51C00-1C231C4D-1C4F1C5A-1C7D1CE9-1CEC1CEE-1CF11CF51CF61D00-1DBF1E00-1F151F18-1F1D1F20-1F451F48-1F4D1F50-1F571F591F5B1F5D1F5F-1F7D1F80-1FB41FB6-1FBC1FBE1FC2-1FC41FC6-1FCC1FD0-1FD31FD6-1FDB1FE0-1FEC1FF2-1FF41FF6-1FFC2071207F2090-209C21022107210A-211321152119-211D212421262128212A-212D212F-2139213C-213F2145-2149214E218321842C00-2C2E2C30-2C5E2C60-2CE42CEB-2CEE2CF22CF32D00-2D252D272D2D2D30-2D672D6F2D80-2D962DA0-2DA62DA8-2DAE2DB0-2DB62DB8-2DBE2DC0-2DC62DC8-2DCE2DD0-2DD62DD8-2DDE2E2F300530063031-3035303B303C3041-3096309D-309F30A1-30FA30FC-30FF3105-312D3131-318E31A0-31BA31F0-31FF3400-4DB54E00-9FCCA000-A48CA4D0-A4FDA500-A60CA610-A61FA62AA62BA640-A66EA67F-A697A6A0-A6E5A717-A71FA722-A788A78B-A78EA790-A793A7A0-A7AAA7F8-A801A803-A805A807-A80AA80C-A822A840-A873A882-A8B3A8F2-A8F7A8FBA90A-A925A930-A946A960-A97CA984-A9B2A9CFAA00-AA28AA40-AA42AA44-AA4BAA60-AA76AA7AAA80-AAAFAAB1AAB5AAB6AAB9-AABDAAC0AAC2AADB-AADDAAE0-AAEAAAF2-AAF4AB01-AB06AB09-AB0EAB11-AB16AB20-AB26AB28-AB2EABC0-ABE2AC00-D7A3D7B0-D7C6D7CB-D7FBF900-FA6DFA70-FAD9FB00-FB06FB13-FB17FB1DFB1F-FB28FB2A-FB36FB38-FB3CFB3EFB40FB41FB43FB44FB46-FBB1FBD3-FD3DFD50-FD8FFD92-FDC7FDF0-FDFBFE70-FE74FE76-FEFCFF21-FF3AFF41-FF5AFF66-FFBEFFC2-FFC7FFCA-FFCFFFD2-FFD7FFDA-FFDC'.replace( /(\w{4})/g, '\\u$1' ),
+		// UniCode letter support for regexps
+		// From http://xregexp.com/addons/unicode/unicode-base.js v1.0.0
+		'regExpLetters':
+			'a-zA-Z0-9' + (
+				'00AA00B500BA00C0-00D600D8-00F600F8-02C102C6-02D102E0-02E402EC02EE0370-037403760377037A-' +
+				'037D03860388-038A038C038E-03A103A3-03F503F7-0481048A-05270531-055605590561-058705D0-05EA' +
+				'05F0-05F20620-064A066E066F0671-06D306D506E506E606EE06EF06FA-06FC06FF07100712-072F074D-' +
+				'07A507B107CA-07EA07F407F507FA0800-0815081A082408280840-085808A008A2-08AC0904-0939093D' +
+				'09500958-09610971-09770979-097F0985-098C098F09900993-09A809AA-09B009B209B6-09B909BD09CE' +
+				'09DC09DD09DF-09E109F009F10A05-0A0A0A0F0A100A13-0A280A2A-0A300A320A330A350A360A380A39' +
+				'0A59-0A5C0A5E0A72-0A740A85-0A8D0A8F-0A910A93-0AA80AAA-0AB00AB20AB30AB5-0AB90ABD0AD00AE0' +
+				'0AE10B05-0B0C0B0F0B100B13-0B280B2A-0B300B320B330B35-0B390B3D0B5C0B5D0B5F-0B610B710B83' +
+				'0B85-0B8A0B8E-0B900B92-0B950B990B9A0B9C0B9E0B9F0BA30BA40BA8-0BAA0BAE-0BB90BD00C05-0C0C' +
+				'0C0E-0C100C12-0C280C2A-0C330C35-0C390C3D0C580C590C600C610C85-0C8C0C8E-0C900C92-0CA80CAA-' +
+				'0CB30CB5-0CB90CBD0CDE0CE00CE10CF10CF20D05-0D0C0D0E-0D100D12-0D3A0D3D0D4E0D600D610D7A-' +
+				'0D7F0D85-0D960D9A-0DB10DB3-0DBB0DBD0DC0-0DC60E01-0E300E320E330E40-0E460E810E820E840E87' +
+				'0E880E8A0E8D0E94-0E970E99-0E9F0EA1-0EA30EA50EA70EAA0EAB0EAD-0EB00EB20EB30EBD0EC0-0EC4' +
+				'0EC60EDC-0EDF0F000F40-0F470F49-0F6C0F88-0F8C1000-102A103F1050-1055105A-105D106110651066' +
+				'106E-10701075-1081108E10A0-10C510C710CD10D0-10FA10FC-1248124A-124D1250-12561258125A-125D' +
+				'1260-1288128A-128D1290-12B012B2-12B512B8-12BE12C012C2-12C512C8-12D612D8-13101312-1315' +
+				'1318-135A1380-138F13A0-13F41401-166C166F-167F1681-169A16A0-16EA1700-170C170E-17111720-' +
+				'17311740-17511760-176C176E-17701780-17B317D717DC1820-18771880-18A818AA18B0-18F51900-191C' +
+				'1950-196D1970-19741980-19AB19C1-19C71A00-1A161A20-1A541AA71B05-1B331B45-1B4B1B83-1BA0' +
+				'1BAE1BAF1BBA-1BE51C00-1C231C4D-1C4F1C5A-1C7D1CE9-1CEC1CEE-1CF11CF51CF61D00-1DBF1E00-1F15' +
+				'1F18-1F1D1F20-1F451F48-1F4D1F50-1F571F591F5B1F5D1F5F-1F7D1F80-1FB41FB6-1FBC1FBE1FC2-1FC4' +
+				'1FC6-1FCC1FD0-1FD31FD6-1FDB1FE0-1FEC1FF2-1FF41FF6-1FFC2071207F2090-209C21022107210A-2113' +
+				'21152119-211D212421262128212A-212D212F-2139213C-213F2145-2149214E218321842C00-2C2E2C30-' +
+				'2C5E2C60-2CE42CEB-2CEE2CF22CF32D00-2D252D272D2D2D30-2D672D6F2D80-2D962DA0-2DA62DA8-2DAE' +
+				'2DB0-2DB62DB8-2DBE2DC0-2DC62DC8-2DCE2DD0-2DD62DD8-2DDE2E2F300530063031-3035303B303C3041-' +
+				'3096309D-309F30A1-30FA30FC-30FF3105-312D3131-318E31A0-31BA31F0-31FF3400-4DB54E00-9FCC' +
+				'A000-A48CA4D0-A4FDA500-A60CA610-A61FA62AA62BA640-A66EA67F-A697A6A0-A6E5A717-A71FA722-' +
+				'A788A78B-A78EA790-A793A7A0-A7AAA7F8-A801A803-A805A807-A80AA80C-A822A840-A873A882-A8B3' +
+				'A8F2-A8F7A8FBA90A-A925A930-A946A960-A97CA984-A9B2A9CFAA00-AA28AA40-AA42AA44-AA4BAA60-' +
+				'AA76AA7AAA80-AAAFAAB1AAB5AAB6AAB9-AABDAAC0AAC2AADB-AADDAAE0-AAEAAAF2-AAF4AB01-AB06AB09-' +
+				'AB0EAB11-AB16AB20-AB26AB28-AB2EABC0-ABE2AC00-D7A3D7B0-D7C6D7CB-D7FBF900-FA6DFA70-FAD9' +
+				'FB00-FB06FB13-FB17FB1DFB1F-FB28FB2A-FB36FB38-FB3CFB3EFB40FB41FB43FB44FB46-FBB1FBD3-FD3D' +
+				'FD50-FD8FFD92-FDC7FDF0-FDFBFE70-FE74FE76-FEFCFF21-FF3AFF41-FF5AFF66-FFBEFFC2-FFC7FFCA-' +
+				'FFCFFFD2-FFD7FFDA-FFDC'
+			).replace( /(\w{4})/g, '\\u$1' ),
 
 		// New line characters without and with \n and \r
 		'regExpNewLines': '\\u0085\\u2028',
@@ -249,20 +294,26 @@ var WikEdDiff = function () {
 		'regExpBlanks': ' \\t\\x0b\\u2000-\\u200b\\u202f\\u205f\\u3000',
 
 		// Full stops without '.'
-		'regExpFullStops': '058906D40701070209640DF41362166E180318092CF92CFE2E3C3002A4FFA60EA6F3FE52FF0EFF61'.replace( /(\w{4})/g, '\\u$1' ),
+		'regExpFullStops':
+			'\\u0589\\u06D4\\u0701\\u0702\\u0964\\u0DF4\\u1362\\u166E\\u1803\\u1809' +
+			'\\u2CF9\\u2CFE\\u2E3C\\u3002\\uA4FF\\uA60E\\uA6F3\\uFE52\\uFF0E\\uFF61',
 
 		// New paragraph characters without \n and \r
 		'regExpNewParagraph': '\\f\\u2029',
 
 		// Exclamation marks without '!'
-		'regExpExclamationMarks': '01C301C301C3055C055C07F919441944203C203C20482048FE15FE57FF01'.replace( /(\w{4})/g, '\\u$1' ),
+		'regExpExclamationMarks':
+			'\\u01C3\\u01C3\\u01C3\\u055C\\u055C\\u07F9\\u1944\\u1944' +
+			'\\u203C\\u203C\\u2048\\u2048\\uFE15\\uFE57\\uFF01',
 
 		// Question marks without '?'
-		'regExpQuestionMarks': '037E055E061F13671945204720492CFA2CFB2E2EA60FA6F7FE56FF1F'.replace( /(\w{4})/g, '\\u$1' ) + '\\u11143',
+		'regExpQuestionMarks':
+			'\\u037E\\u055E\\u061F\\u1367\\u1945\\u2047\\u2049' +
+			'\\u2CFA\\u2CFB\\u2E2E\\uA60F\\uA6F7\\uFE56\\uFF1F',
 
-		/** Clip settings */
+		/** Clip settings. */
 
-		// Find clip position: characters from right (heading, paragraph, line break, blanks, or characters)
+		// Find clip position: characters from right
 		'clipHeadingLeft':      1500,
 		'clipParagraphLeftMax': 1500,
 		'clipParagraphLeftMin':  500,
@@ -272,7 +323,7 @@ var WikEdDiff = function () {
 		'clipBlankLeftMin':      500,
 		'clipCharsLeft':         500,
 
-		// Find clip position: characters from right (heading, paragraph, line break, blanks, or characters)
+		// Find clip position: characters from right
 		'clipHeadingRight':      1500,
 		'clipParagraphRightMax': 1500,
 		'clipParagraphRightMin':  500,
@@ -296,17 +347,26 @@ var WikEdDiff = function () {
 		'stylesheet':
 
 			// Insert
-			'.wikEdDiffInsert { font-weight: bold; background-color: #bbddff; color: #222; border-radius: 0.25em; padding: 0.2em 1px; }' +
+			'.wikEdDiffInsert {' +
+			'font-weight: bold; background-color: #bbddff;' +
+			'color: #222; border-radius: 0.25em; padding: 0.2em 1px;' +
+			'}' +
 			'.wikEdDiffInsertBlank { background-color: #66bbff; }' +
 			'.wikEdDiffFragment:hover .wikEdDiffInsertBlank { background-color: #bbddff; }' +
 
 			// Delete
-			'.wikEdDiffDelete { font-weight: bold; background-color: #ffe49c; color: #222; border-radius: 0.25em; padding: 0.2em 1px; }' +
+			'.wikEdDiffDelete {' +
+			'font-weight: bold; background-color: #ffe49c;' +
+			'color: #222; border-radius: 0.25em; padding: 0.2em 1px;' +
+			'}' +
 			'.wikEdDiffDeleteBlank { background-color: #ffd064; }' +
 			'.wikEdDiffFragment:hover .wikEdDiffDeleteBlank { background-color: #ffe49c; }' +
 
 			// Block
-			'.wikEdDiffBlock { font-weight: bold; background-color: #e8e8e8; border-radius: 0.25em; padding: 0.2em 1px; margin: 0 1px; }' +
+			'.wikEdDiffBlock {' +
+			'font-weight: bold; background-color: #e8e8e8;' +
+			'border-radius: 0.25em; padding: 0.2em 1px; margin: 0 1px;' +
+			'}' +
 			'.wikEdDiffBlock { }' +
 			'.wikEdDiffBlock0 { background-color: #ffff80; }' +
 			'.wikEdDiffBlock1 { background-color: #d0ff80; }' +
@@ -317,10 +377,16 @@ var WikEdDiff = function () {
 			'.wikEdDiffBlock6 { background-color: #e8c8ff; }' +
 			'.wikEdDiffBlock7 { background-color: #ffbbbb; }' +
 			'.wikEdDiffBlock8 { background-color: #a0e8a0; }' +
-			'.wikEdDiffBlockHighlight { background-color: #777; color: #fff; border: solid #777; border-width: 1px 0; }' +
+			'.wikEdDiffBlockHighlight {' +
+			'background-color: #777; color: #fff;' +
+			'border: solid #777; border-width: 1px 0;' +
+			'}' +
 
 			// Mark
-			'.wikEdDiffMarkLeft, .wikEdDiffMarkRight { font-weight: bold; background-color: #ffe49c; color: #666; border-radius: 0.25em; padding: 0.2em; margin: 0 1px; }' +
+			'.wikEdDiffMarkLeft, .wikEdDiffMarkRight {' +
+			'font-weight: bold; background-color: #ffe49c;' +
+			'color: #666; border-radius: 0.25em; padding: 0.2em; margin: 0 1px;' +
+			'}' +
 			'.wikEdDiffMarkLeft:before { content: "{cssMarkLeft}"; }' +
 			'.wikEdDiffMarkRight:before { content: "{cssMarkRight}"; }' +
 			'.wikEdDiffMarkLeft.wikEdDiffNoUnicode:before { content: "<"; }' +
@@ -339,8 +405,16 @@ var WikEdDiff = function () {
 
 			// Wrappers
 			'.wikEdDiffContainer { }' +
-			'.wikEdDiffFragment { white-space: pre-wrap; background: #fff; border: #bbb solid; border-width: 1px 1px 1px 0.5em; border-radius: 0.5em; font-family: sans-serif; font-size: 88%; line-height: 1.6; box-shadow: 2px 2px 2px #ddd; padding: 1em; margin: 0; }' +
-			'.wikEdDiffNoChange { white-space: pre-wrap; background: #f0f0f0; border: #bbb solid; border-width: 1px 1px 1px 0.5em; border-radius: 0.5em; font-family: sans-serif; font-size: 88%; line-height: 1.6; box-shadow: 2px 2px 2px #ddd; padding: 0.5em; margin: 1em 0; text-align: center; }' +
+			'.wikEdDiffFragment {' +
+			'white-space: pre-wrap; background: #fff; border: #bbb solid;' +
+			'border-width: 1px 1px 1px 0.5em; border-radius: 0.5em; font-family: sans-serif;' +
+			'font-size: 88%; line-height: 1.6; box-shadow: 2px 2px 2px #ddd; padding: 1em; margin: 0;' +
+			'}' +
+			'.wikEdDiffNoChange { white-space: pre-wrap; background: #f0f0f0; border: #bbb solid;' +
+			'border-width: 1px 1px 1px 0.5em; border-radius: 0.5em; font-family: sans-serif;' +
+			'font-size: 88%; line-height: 1.6; box-shadow: 2px 2px 2px #ddd; padding: 0.5em;' +
+			'margin: 1em 0; text-align: center;' +
+			'}' +
 			'.wikEdDiffSeparator { margin-bottom: 1em; }' +
 			'.wikEdDiffOmittedChars { }' +
 
@@ -349,8 +423,12 @@ var WikEdDiff = function () {
 			'.wikEdDiffBlock:hover .wikEdDiffNewline:before { color: #aaa; }' +
 			'.wikEdDiffBlockHighlight .wikEdDiffNewline:before { color: transparent; }' +
 			'.wikEdDiffBlockHighlight:hover .wikEdDiffNewline:before { color: #ccc; }' +
-			'.wikEdDiffBlockHighlight:hover .wikEdDiffInsert .wikEdDiffNewline:before, .wikEdDiffInsert:hover .wikEdDiffNewline:before { color: #999; }' +
-			'.wikEdDiffBlockHighlight:hover .wikEdDiffDelete .wikEdDiffNewline:before, .wikEdDiffDelete:hover .wikEdDiffNewline:before { color: #aaa; }' +
+			'.wikEdDiffBlockHighlight:hover .wikEdDiffInsert .wikEdDiffNewline:before,' +
+			'.wikEdDiffInsert:hover .wikEdDiffNewline:before' +
+			'{ color: #999; }' +
+			'.wikEdDiffBlockHighlight:hover .wikEdDiffDelete .wikEdDiffNewline:before,' +
+			'.wikEdDiffDelete:hover .wikEdDiffNewline:before' +
+			'{ color: #aaa; }' +
 
 			// Tab
 			'.wikEdDiffTab { position: relative; }' +
@@ -368,14 +446,20 @@ var WikEdDiff = function () {
 			'.wikEdDiffBlock:hover .wikEdDiffSpaceSymbol:before { color: #999; }' +
 			'.wikEdDiffBlockHighlight .wikEdDiffSpaceSymbol:before { color: transparent; }' +
 			'.wikEdDiffBlockHighlight:hover .wikEdDiffSpaceSymbol:before { color: #ddd; }' +
-			'.wikEdDiffBlockHighlight:hover .wikEdDiffInsert .wikEdDiffSpaceSymbol:before, .wikEdDiffInsert:hover .wikEdDiffSpaceSymbol:before { color: #888; }' +
-			'.wikEdDiffBlockHighlight:hover .wikEdDiffDelete .wikEdDiffSpaceSymbol:before, .wikEdDiffDelete:hover .wikEdDiffSpaceSymbol:before { color: #999; }' +
+			'.wikEdDiffBlockHighlight:hover .wikEdDiffInsert .wikEdDiffSpaceSymbol:before,' +
+			'.wikEdDiffInsert:hover .wikEdDiffSpaceSymbol:before' +
+			'{ color: #888; }' +
+			'.wikEdDiffBlockHighlight:hover .wikEdDiffDelete .wikEdDiffSpaceSymbol:before,' +
+			'.wikEdDiffDelete:hover .wikEdDiffSpaceSymbol:before' +
+			'{ color: #999; }' +
 
 			// Error
-			'.wikEdDiffError .wikEdDiffFragment, .wikEdDiffError .wikEdDiffNoChange { background: #faa; }',
+			'.wikEdDiffError .wikEdDiffFragment,' +
+			'.wikEdDiffError .wikEdDiffNoChange' +
+			'{ background: #faa; }'
 	};
 
-	/** Add regular expressions to configuration settings */
+	/** Add regular expressions to configuration settings. */
 
 	this.config.regExp = {
 
@@ -386,18 +470,29 @@ var WikEdDiff = function () {
 			'paragraph': new RegExp(
 				'(.|\\n)*?((\\r\\n|\\n|\\r){2,}|[' +
 				this.config.regExpNewParagraph +
-				'])+', 'g' ),
+				'])+',
+				'g'
+			),
 
-			// Split into sentences, after .space and newlines
+			// Split into sentences /[^ \n][^\n]*?[.!?;]+(?=[ \n]|$)|\r\n|\n|\r/
 			'sentence': new RegExp(
-				'[^' + this.config.regExpNewLinesAll +
-				']*?([.!?;' + this.config.regExpFullStops +
-				this.config.regExpExclamationMarks + this.config.regExpQuestionMarks +
-				']+[' +
+				'[^' +
 				this.config.regExpBlanks +
-				']+)?([' +
+				this.config.regExpNewLinesAll +
+				'][^' +
+				this.config.regExpNewLinesAll +
+				']*?[.!?;' +
+				this.config.regExpFullStops +
+				this.config.regExpExclamationMarks +
+				this.config.regExpQuestionMarks +
+				']+(?=[' +
+				this.config.regExpBlanks +
+				this.config.regExpNewLinesAll +
+				']|$)|[' +
 				this.config.regExpNewLines +
-				']|\\r\\n|\\n|\\r)', 'g' ),
+				']|\\r\\n|\\n|\\r',
+				'g'
+			),
 
 			// Split into inline chunks
 			'chunk': new RegExp(
@@ -408,32 +503,54 @@ var WikEdDiff = function () {
 				'\\[\\[[^\\[\\]\\|\\n]+\\]\\]\\||' + // [[wiki link|
 				'\\{\\{[^\\{\\}\\|\\n]+\\||' +       // {{template|
 				'\\b((https?:|)\\/\\/)[^\\x00-\\x20\\s"\\[\\]\\x7f]+', // link
-				'g'),
+				'g'
+			),
 
 			// Split into words, multi-char markup, and chars
-			'word': new RegExp( '[' +
+			'word': new RegExp(
+				'[' +
 				this.config.regExpLetters +
 				']+([\'’_]?[' +
 				this.config.regExpLetters +
-				']+)*|\\[\\[|\\]\\]|\\{\\{|\\}\\}|&\\w+;|\'\'\'|\'\'|==+|\\{\\||\\|\\}|\\|-|.', 'g' ),
+				']+)*|\\[\\[|\\]\\]|\\{\\{|\\}\\}|&\\w+;|\'\'\'|\'\'|==+|\\{\\||\\|\\}|\\|-|.',
+				'g'
+			),
 
 			// Split into chars
 			'character': /./g
 		},
 
-		// RegExps for sliding gaps: newlines and space/word breaks
-		'slideStop': new RegExp( '[' + this.config.regExpNewLinesAll + ']$'),
-		'slideBorder': new RegExp(
-			'[' + this.config.regExpBlanks +
+		// RegExp to detect blank tokens
+		'blankOnlyToken': new RegExp(
+			'[^' +
+			this.config.regExpBlanks +
 			this.config.regExpNewLinesAll +
 			this.config.regExpNewParagraph +
-			']$' ),
+			']'
+		),
+
+		// RegExps for sliding gaps: newlines and space/word breaks
+		'slideStop': new RegExp(
+			'[' +
+			this.config.regExpNewLinesAll +
+			this.config.regExpNewParagraph +
+			']$'
+		),
+		'slideBorder': new RegExp(
+			'[' +
+			this.config.regExpBlanks +
+			']$'
+		),
 
 		// RegExps for counting words
 		'countWords': new RegExp(
-			'[' + this.config.regExpLetters +
-			']+([\'’_]?[' + this.config.regExpLetters +
-			']+ )*', 'g' ),
+			'[' +
+			this.config.regExpLetters +
+			']+([\'’_]?[' +
+			this.config.regExpLetters +
+			']+ )*',
+			'g'
+		),
 		'countChunks': new RegExp(
 			'\\[\\[[^\\[\\]\\n]+\\]\\]|' +       // [[wiki link]]
 			'\\{\\{[^\\{\\}\\n]+\\}\\}|' +       // {{template}}
@@ -442,39 +559,65 @@ var WikEdDiff = function () {
 			'\\[\\[[^\\[\\]\\|\\n]+\\]\\]\\||' + // [[wiki link|
 			'\\{\\{[^\\{\\}\\|\\n]+\\||' +       // {{template|
 			'\\b((https?:|)\\/\\/)[^\\x00-\\x20\\s"\\[\\]\\x7f]+', // link
-			'g'),
+			'g'
+		),
 
 		// RegExp detecting blank-only and single-char blocks
 		'blankBlock': /^([^\t\S]+|[^\t])$/,
 
 		// RegExps for clipping
 		'clipLine': new RegExp(
-			'[' + this.config.regExpNewLinesAll + this.config.regExpNewParagraph + ']+', 'g' ),
+			'[' + this.config.regExpNewLinesAll +
+			this.config.regExpNewParagraph +
+			']+',
+			'g'
+		),
 		'clipHeading': new RegExp(
 			'( ^|\\n)(==+.+?==+|\\{\\||\\|\\}).*?(?=\\n|$)', 'g' ),
 		'clipParagraph': new RegExp(
-			'( (\\r\\n|\\n|\\r){2,}|[' + this.config.regExpNewParagraph + '])+', 'g' ),
+			'( (\\r\\n|\\n|\\r){2,}|[' +
+			this.config.regExpNewParagraph +
+			'])+',
+			'g'
+		),
 		'clipBlank': new RegExp(
-			'[' + this.config.regExpBlanks + ']+', 'g'),
+			'[' +
+			this.config.regExpBlanks + ']+',
+			'g'
+		),
 		'clipTrimNewLinesLeft': new RegExp(
-			'[' + this.config.regExpNewLinesAll + this.config.regExpNewParagraph + ']+$', 'g' ),
+			'[' +
+			this.config.regExpNewLinesAll +
+			this.config.regExpNewParagraph +
+			']+$',
+			'g'
+		),
 		'clipTrimNewLinesRight': new RegExp(
-			'^[' + this.config.regExpNewLinesAll + this.config.regExpNewParagraph + ']+', 'g' ),
+			'^[' +
+			this.config.regExpNewLinesAll +
+			this.config.regExpNewParagraph +
+			']+',
+			'g'
+		),
 		'clipTrimBlanksLeft': new RegExp(
 			'[' +
 			this.config.regExpBlanks +
 			this.config.regExpNewLinesAll +
 			this.config.regExpNewParagraph +
-			']+$', 'g' ),
+			']+$',
+			'g'
+		),
 		'clipTrimBlanksRight': new RegExp(
 			'^[' +
 			this.config.regExpBlanks +
 			this.config.regExpNewLinesAll +
 			this.config.regExpNewParagraph +
-			']+', 'g' )
+			']+',
+			'g'
+		)
 	};
 
-	/** Add messages to configuration settings */
+	/** Add messages to configuration settings. */
 
 	this.config.msg = {
     'wiked-diff-empty': '(No difference)',
@@ -489,11 +632,11 @@ var WikEdDiff = function () {
 	};
 
 	/**
-	 * Add output html fragments to configuration settings
-	 *   Dynamic replacements:
-	 *     {number}: class/color/block/mark/id number
-	 *     {title}: title attribute (popup)
-	 *     {nounicode}: noUnicodeSymbols fallback
+	 * Add output html fragments to configuration settings.
+	 * Dynamic replacements:
+	 *   {number}: class/color/block/mark/id number
+	 *   {title}: title attribute (popup)
+	 *   {nounicode}: noUnicodeSymbols fallback
 	 */
 	this.config.htmlCode = {
 		'noChangeStart':
@@ -503,44 +646,74 @@ var WikEdDiff = function () {
 		'noChangeEnd': '</div>',
 
 		'containerStart': '<div class="wikEdDiffContainer" id="wikEdDiffContainer">',
-		'containerEnd':   '</div>',
+		'containerEnd': '</div>',
 
-		'fragmentStart': '<div class="wikEdDiffFragment" style="white-space: pre-wrap;">',
-		'fragmentEnd':   '</div>',
-		'separator':     '<div class="wikEdDiffSeparator"></div>',
+		'fragmentStart': '<pre class="wikEdDiffFragment" style="white-space: pre-wrap;">',
+		'fragmentEnd': '</pre>',
+		'separator': '<div class="wikEdDiffSeparator"></div>',
 
-		'insertStart':      '<span class="wikEdDiffInsert" title="' + this.config.msg['wiked-diff-ins'] + '">',
-		'insertStartBlank': '<span class="wikEdDiffInsert wikEdDiffInsertBlank" title="' + this.config.msg['wiked-diff-ins'] + '">',
-		'insertEnd':        '</span>',
+		'insertStart':
+			'<span class="wikEdDiffInsert" title="' +
+			this.config.msg['wiked-diff-ins'] +
+			'">',
+		'insertStartBlank':
+			'<span class="wikEdDiffInsert wikEdDiffInsertBlank" title="' +
+			this.config.msg['wiked-diff-ins'] +
+			'">',
+		'insertEnd': '</span>',
 
-		'deleteStart':      '<span class="wikEdDiffDelete" title="' + this.config.msg['wiked-diff-del'] + '">',
-		'deleteStartBlank': '<span class="wikEdDiffDelete wikEdDiffDeleteBlank" title="' + this.config.msg['wiked-diff-del'] + '">',
-		'deleteEnd':        '</span>',
+		'deleteStart':
+			'<span class="wikEdDiffDelete" title="' +
+			this.config.msg['wiked-diff-del'] +
+			'">',
+		'deleteStartBlank':
+			'<span class="wikEdDiffDelete wikEdDiffDeleteBlank" title="' +
+			this.config.msg['wiked-diff-del'] +
+			'">',
+		'deleteEnd': '</span>',
 
-		'blockStart':        '<span class="wikEdDiffBlock" title="{title}" id="wikEdDiffBlock{number}" onmouseover="wikEdDiffBlockHandler(undefined, this, \'mouseover\');">',
-		'blockColoredStart': '<span class="wikEdDiffBlock wikEdDiffBlock wikEdDiffBlock{number}" title="{title}" id="wikEdDiffBlock{number}" onmouseover="wikEdDiffBlockHandler(undefined, this, \'mouseover\');">',
-		'blockEnd':          '</span>',
+		'blockStart':
+			'<span class="wikEdDiffBlock"' +
+			'title="{title}" id="wikEdDiffBlock{number}"' +
+			'onmouseover="wikEdDiffBlockHandler(undefined, this, \'mouseover\');">',
+		'blockColoredStart':
+			'<span class="wikEdDiffBlock wikEdDiffBlock wikEdDiffBlock{number}"' +
+			'title="{title}" id="wikEdDiffBlock{number}"' +
+			'onmouseover="wikEdDiffBlockHandler(undefined, this, \'mouseover\');">',
+		'blockEnd': '</span>',
 
-		'markLeft':        '<span class="wikEdDiffMarkLeft{nounicode}" title="{title}" id="wikEdDiffMark{number}" onmouseover="wikEdDiffBlockHandler(undefined, this, \'mouseover\');"></span>',
-		'markLeftColored': '<span class="wikEdDiffMarkLeft{nounicode} wikEdDiffMark wikEdDiffMark{number}" title="{title}" id="wikEdDiffMark{number}" onmouseover="wikEdDiffBlockHandler(undefined, this, \'mouseover\');"></span>',
+		'markLeft':
+			'<span class="wikEdDiffMarkLeft{nounicode}"' +
+			'title="{title}" id="wikEdDiffMark{number}"' +
+			'onmouseover="wikEdDiffBlockHandler(undefined, this, \'mouseover\');"></span>',
+		'markLeftColored':
+			'<span class="wikEdDiffMarkLeft{nounicode} wikEdDiffMark wikEdDiffMark{number}"' +
+			'title="{title}" id="wikEdDiffMark{number}"' +
+			'onmouseover="wikEdDiffBlockHandler(undefined, this, \'mouseover\');"></span>',
 
-		'markRight':        '<span class="wikEdDiffMarkRight{nounicode}" title="{title}" id="wikEdDiffMark{number}" onmouseover="wikEdDiffBlockHandler(undefined, this, \'mouseover\');"></span>',
-		'markRightColored': '<span class="wikEdDiffMarkRight{nounicode} wikEdDiffMark wikEdDiffMark{number}" title="{title}" id="wikEdDiffMark{number}" onmouseover="wikEdDiffBlockHandler(undefined, this, \'mouseover\');"></span>',
+		'markRight':
+			'<span class="wikEdDiffMarkRight{nounicode}"' +
+			'title="{title}" id="wikEdDiffMark{number}"' +
+			'onmouseover="wikEdDiffBlockHandler(undefined, this, \'mouseover\');"></span>',
+		'markRightColored':
+			'<span class="wikEdDiffMarkRight{nounicode} wikEdDiffMark wikEdDiffMark{number}"' +
+			'title="{title}" id="wikEdDiffMark{number}"' +
+			'onmouseover="wikEdDiffBlockHandler(undefined, this, \'mouseover\');"></span>',
 
 		'newline': '<span class="wikEdDiffNewline">\n</span>',
-		'tab':     '<span class="wikEdDiffTab"><span class="wikEdDiffTabSymbol"></span>\t</span>',
-		'space':   '<span class="wikEdDiffSpace"><span class="wikEdDiffSpaceSymbol"></span> </span>',
+		'tab': '<span class="wikEdDiffTab"><span class="wikEdDiffTabSymbol"></span>\t</span>',
+		'space': '<span class="wikEdDiffSpace"><span class="wikEdDiffSpaceSymbol"></span> </span>',
 
 		'omittedChars': '<span class="wikEdDiffOmittedChars">…</span>',
 
 		'errorStart': '<div class="wikEdDiffError" title="Error: diff not consistent with versions!">',
-		'errorEnd':   '</div>'
+		'errorEnd': '</div>'
 	};
 
 	/*
-	 * Add JavaScript event handler function to configuration settings.
-	 * Highlights corresponding block and mark elements on hover and jumps between them on click.
-	 * Code for use in non-jQuery environments and legacy browsers (at least IE 8 compatible).
+	 * Add JavaScript event handler function to configuration settings
+	 * Highlights corresponding block and mark elements on hover and jumps between them on click
+	 * Code for use in non-jQuery environments and legacy browsers (at least IE 8 compatible)
 	 *
 	 * @option Event|undefined event Browser event if available
 	 * @option element Node DOM node
@@ -549,7 +722,7 @@ var WikEdDiff = function () {
 	this.config.blockHandler = function ( event, element, type ) {
 
 		// IE compatibility
-		if ( ( event === undefined ) && ( window.event !== undefined ) ) {
+		if ( event === undefined && window.event !== undefined ) {
 			event = window.event;
 		}
 
@@ -557,12 +730,12 @@ var WikEdDiff = function () {
 		var number = element.id.replace( /\D/g, '' );
 		var block = document.getElementById( 'wikEdDiffBlock' + number );
 		var mark = document.getElementById( 'wikEdDiffMark' + number );
-		if ( mark === null ) {
+		if ( block === null || mark === null ) {
 			return;
 		}
 
 		// Highlight corresponding mark/block pairs
-		if ( type == 'mouseover' ) {
+		if ( type === 'mouseover' ) {
 			element.onmouseover = null;
 			element.onmouseout = function ( event ) {
 				window.wikEdDiffBlockHandler( event, element, 'mouseout' );
@@ -575,27 +748,28 @@ var WikEdDiff = function () {
 		}
 
 		// Remove mark/block highlighting
-		if ( ( type == 'mouseout' ) || ( type == 'click' ) ) {
+		if ( type === 'mouseout' || type === 'click' ) {
 			element.onmouseout = null;
 			element.onmouseover = function ( event ) {
 				window.wikEdDiffBlockHandler( event, element, 'mouseover' );
 			};
 
 			// Reset, allow outside container (e.g. legend)
-			if ( type != 'click' ) {
-				block.className = block.className.replace( /wikEdDiffBlockHighlight/g, '' );
-				mark.className = mark.className.replace( /wikEdDiffMarkHighlight/g, '' );
+			if ( type !== 'click' ) {
+				block.className = block.className.replace( / wikEdDiffBlockHighlight/g, '' );
+				mark.className = mark.className.replace( / wikEdDiffMarkHighlight/g, '' );
 
 				// GetElementsByClassName
 				var container = document.getElementById( 'wikEdDiffContainer' );
 				if ( container !== null ) {
 					var spans = container.getElementsByTagName( 'span' );
-					for ( var i = 0; i < spans.length; i ++ ) {
-						if ( ( spans[i] != block ) && ( spans[i] != mark ) ) {
-							if ( spans[i].className.indexOf( ' wikEdDiffBlockHighlight' ) != -1 ) {
+					var spansLength = spans.length;
+					for ( var i = 0; i < spansLength; i ++ ) {
+						if ( spans[i] !== block && spans[i] !== mark ) {
+							if ( spans[i].className.indexOf( ' wikEdDiffBlockHighlight' ) !== -1 ) {
 								spans[i].className = spans[i].className.replace( / wikEdDiffBlockHighlight/g, '' );
 							}
-							else if ( spans[i].className.indexOf( ' wikEdDiffMarkHighlight' ) != -1 ) {
+							else if ( spans[i].className.indexOf( ' wikEdDiffMarkHighlight') !== -1 ) {
 								spans[i].className = spans[i].className.replace( / wikEdDiffMarkHighlight/g, '' );
 							}
 						}
@@ -605,18 +779,18 @@ var WikEdDiff = function () {
 		}
 
 		// Scroll to corresponding mark/block element
-		if ( type == 'click' ) {
+		if ( type === 'click' ) {
 
 			// Get corresponding element
 			var corrElement;
-			if ( element == block ) {
+			if ( element === block ) {
 				corrElement = mark;
 			}
 			else {
 				corrElement = block;
 			}
 
-			// Get element height (getOffsetTop )
+			// Get element height (getOffsetTop)
 			var corrElementPos = 0;
 			var node = corrElement;
 			do {
@@ -653,13 +827,26 @@ var WikEdDiff = function () {
 		return;
 	};
 
-	/** Internal data structures */
+	/** Internal data structures. */
 
 	/** @var WikEdDiffText newText New text version object with text and token list */
 	this.newText = null;
 
 	/** @var WikEdDiffText oldText Old text version object with text and token list */
 	this.oldText = null;
+
+	/** @var object symbols Symbols table for whole text at all refinement levels */
+	this.symbols = {
+		token: [],
+		hashTable: {},
+		linked: false
+	};
+
+	/** @var array bordersDown Matched region borders downwards */
+	this.bordersDown = [];
+
+	/** @var array bordersUp Matched region borders upwards */
+	this.bordersUp = [];
 
 	/** @var array blocks Block data (consecutive text tokens) in new text order */
 	this.blocks = [];
@@ -676,7 +863,7 @@ var WikEdDiff = function () {
 	/** @var array recursionTimer Count time spent in recursion level in milliseconds. */
 	this.recursionTimer = [];
 
-	/** Output data */
+	/** Output data. */
 
 	/** @var bool error Unit tests have detected a diff error */
 	this.error = false;
@@ -689,7 +876,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Constructor, initialize settings, load js and css
+	 * Constructor, initialize settings, load js and css.
 	 *
 	 * @param[in] object wikEdDiffConfig Custom customization settings
 	 * @param[out] object config Settings
@@ -698,7 +885,7 @@ var WikEdDiff = function () {
 	this.init = function () {
 
 		// Import customizations from wikEdDiffConfig{}
-		if ( typeof wikEdDiffConfig == 'object' ) {
+		if ( typeof wikEdDiffConfig === 'object' ) {
 			this.deepCopy( wikEdDiffConfig, this.config );
 		}
 
@@ -709,7 +896,7 @@ var WikEdDiff = function () {
 		if ( this.config.showBlockMoves === true ) {
 
 			// Add block handler to head if running under Greasemonkey
-			if ( typeof GM_info == 'object' ) {
+			if ( typeof GM_info === 'object' ) {
 				var script = 'var wikEdDiffBlockHandler = ' + this.config.blockHandler.toString() + ';';
 				this.addScript( script );
 			}
@@ -722,11 +909,12 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Main diff method
+	 * Main diff method.
 	 *
 	 * @param string oldString Old text version
 	 * @param string newString New text version
-	 * @param[out] array fragment Diff fragment list ready for markup, abstraction layer for customized diffs
+	 * @param[out] array fragment
+	 *   Diff fragment list ready for markup, abstraction layer for customized diffs
 	 * @param[out] string html Html code of diff
 	 * @return string Html code of diff
 	 */
@@ -747,7 +935,7 @@ var WikEdDiff = function () {
 
 		// Strip trailing newline (.js only)
 		if ( this.config.stripTrailingNewline === true ) {
-			if ( ( newString.substr( -1 ) == '\n' ) && ( oldString.substr( -1 ) == '\n' ) ) {
+			if ( newString.substr( -1 ) === '\n' && oldString.substr( -1 === '\n' ) ) {
 				newString = newString.substr( 0, newString.length - 1 );
 				oldString = oldString.substr( 0, oldString.length - 1 );
 			}
@@ -758,7 +946,7 @@ var WikEdDiff = function () {
 		this.oldText = new WikEdDiff.WikEdDiffText( oldString, this );
 
 		// Trap trivial changes: no change
-		if ( this.newText.text == this.oldText.text ) {
+		if ( this.newText.text === this.oldText.text ) {
 			this.html =
 				this.config.htmlCode.containerStart +
 				this.config.htmlCode.noChangeStart +
@@ -770,9 +958,9 @@ var WikEdDiff = function () {
 
 		// Trap trivial changes: old text deleted
 		if (
-			( this.oldText.text === '' ) || (
-				( this.oldText.text == '\n' ) &&
-				( this.newText.text.charAt( this.newText.text.length - 1 ) == '\n' )
+			this.oldText.text === '' || (
+				this.oldText.text === '\n' &&
+				( this.newText.text.charAt( this.newText.text.length - 1 ) === '\n' )
 			)
 		) {
 			this.html =
@@ -788,9 +976,9 @@ var WikEdDiff = function () {
 
 		// Trap trivial changes: new text deleted
 		if (
-			( this.newText.text === '' ) || (
-				( this.newText.text == '\n' ) &&
-				( this.oldText.text.charAt( this.oldText.text.length - 1 ) == '\n' )
+			this.newText.text === '' || (
+				this.newText.text === '\n' &&
+				( this.oldText.text.charAt( this.oldText.text.length - 1 ) === '\n' )
 			)
 		) {
 			this.html =
@@ -804,26 +992,19 @@ var WikEdDiff = function () {
 			return this.html;
 		}
 
-		// New symbols object
-		var symbols = {
-			token:  [],
-			hashTable:   {},
-			linked: false
-		};
-
 		// Split new and old text into paragraps
 		this.newText.splitText( 'paragraph' );
 		this.oldText.splitText( 'paragraph' );
 
 		// Calculate diff
-		this.calculateDiff( symbols, 'paragraph' );
+		this.calculateDiff( 'paragraph' );
 
 		// Refine different paragraphs into sentences
 		this.newText.splitRefine( 'sentence' );
 		this.oldText.splitRefine( 'sentence' );
 
 		// Calculate refined diff
-		this.calculateDiff( symbols, 'sentence' );
+		this.calculateDiff( 'sentence' );
 
 		// Refine different paragraphs into chunks
 		if ( this.config.timer === true ) {
@@ -836,7 +1017,7 @@ var WikEdDiff = function () {
 		}
 
 		// Calculate refined diff
-		this.calculateDiff( symbols, 'chunk' );
+		this.calculateDiff( 'chunk' );
 
 		// Refine different sentences into words
 		if ( this.config.timer === true ) {
@@ -849,7 +1030,7 @@ var WikEdDiff = function () {
 		}
 
 		// Calculate refined diff information with recursion for unresolved gaps
-		this.calculateDiff( symbols, 'word', false, true );
+		this.calculateDiff( 'word', true );
 
 		// Slide gaps
 		if ( this.config.timer === true ) {
@@ -874,7 +1055,7 @@ var WikEdDiff = function () {
 			}
 
 			// Calculate refined diff information with recursion for unresolved gaps
-			this.calculateDiff( symbols, 'character', false, true );
+			this.calculateDiff( 'character', true );
 
 			// Slide gaps
 			if ( this.config.timer === true ) {
@@ -886,6 +1067,11 @@ var WikEdDiff = function () {
 				this.timeEnd( 'character slide' );
 			}
 		}
+
+		// free memory
+		this.symbols = undefined;
+		this.bordersDown = undefined;
+		this.bordersUp = undefined;
 
 		// Enumerate token lists
 		this.newText.enumerateTokens();
@@ -900,8 +1086,17 @@ var WikEdDiff = function () {
 			this.timeEnd( 'blocks' );
 		}
 
+		// free memory
+		this.newText.tokens = undefined;
+		this.oldText.tokens = undefined;
+
 		// Assemble blocks into fragment table
 		this.getDiffFragments();
+
+		// free memory
+		this.blocks = undefined;
+		this.groups = undefined;
+		this.sections = undefined;
 
 		// Stop diff timer
 		if ( this.config.timer === true ) {
@@ -963,11 +1158,6 @@ var WikEdDiff = function () {
 			this.timeEnd( 'total' );
 		}
 
-		// Debug log
-		if ( this.config.debug === true ) {
-			console.log( 'HTML:\n', this.html );
-		}
-
 		return this.html;
 	};
 
@@ -987,14 +1177,14 @@ var WikEdDiff = function () {
 	 */
 	this.splitRefineChars = function () {
 
-		/** Find corresponding gaps */
+		/** Find corresponding gaps. */
 
-		// Cycle trough new text tokens list
+		// Cycle through new text tokens list
 		var gaps = [];
 		var gap = null;
 		var i = this.newText.first;
 		var j = this.oldText.first;
-		while ( ( i !== null ) && ( this.newText.tokens[i] !== null ) ) {
+		while ( i !== null && this.newText.tokens[i] !== null ) {
 
 			// Get token links
 			var newLink = this.newText.tokens[i].link;
@@ -1004,7 +1194,7 @@ var WikEdDiff = function () {
 			}
 
 			// Start of gap in new and old
-			if ( ( gap === null ) && ( newLink === null ) && ( oldLink === null ) ) {
+			if ( gap === null && newLink === null && oldLink === null ) {
 				gap = gaps.length;
 				gaps.push( {
 					newFirst:  i,
@@ -1018,13 +1208,13 @@ var WikEdDiff = function () {
 			}
 
 			// Count chars and tokens in gap
-			else if ( ( gap !== null ) && ( newLink === null ) ) {
+			else if ( gap !== null && newLink === null ) {
 				gaps[gap].newLast = i;
 				gaps[gap].newTokens ++;
 			}
 
 			// Gap ended
-			else if ( ( gap !== null ) && ( newLink !== null ) ) {
+			else if ( gap !== null && newLink !== null ) {
 				gap = null;
 			}
 
@@ -1035,12 +1225,17 @@ var WikEdDiff = function () {
 			i = this.newText.tokens[i].next;
 		}
 
-		// Cycle trough gaps and add old text gap data
-		for ( var gap = 0; gap < gaps.length; gap ++ ) {
+		// Cycle through gaps and add old text gap data
+		var gapsLength = gaps.length;
+		for ( var gap = 0; gap < gapsLength; gap ++ ) {
 
-			// Cycle trough old text tokens list
+			// Cycle through old text tokens list
 			var j = gaps[gap].oldFirst;
-			while ( ( j !== null ) && ( this.oldText.tokens[j] !== null ) && ( this.oldText.tokens[j].link === null ) ) {
+			while (
+				j !== null &&
+				this.oldText.tokens[j] !== null &&
+				this.oldText.tokens[j].link === null
+			) {
 
 				// Count old chars and tokens in gap
 				gaps[gap].oldLast = j;
@@ -1050,28 +1245,35 @@ var WikEdDiff = function () {
 			}
 		}
 
-		/** Select gaps of identical token number and strong similarity of all tokens */
+		/** Select gaps of identical token number and strong similarity of all tokens. */
 
-		for ( var gap = 0; gap < gaps.length; gap ++ ) {
+		var gapsLength = gaps.length;
+		for ( var gap = 0; gap < gapsLength; gap ++ ) {
 			var charSplit = true;
 
 			// Not same gap length
-			if ( gaps[gap].newTokens != gaps[gap].oldTokens ) {
+			if ( gaps[gap].newTokens !== gaps[gap].oldTokens ) {
 
 				// One word became separated by space, dash, or any string
-				if ( ( gaps[gap].newTokens == 1 ) && ( gaps[gap].oldTokens == 3 ) ) {
+				if ( gaps[gap].newTokens === 1 && gaps[gap].oldTokens === 3 ) {
 					var token = this.newText.tokens[ gaps[gap].newFirst ].token;
 					var tokenFirst = this.oldText.tokens[ gaps[gap].oldFirst ].token;
 					var tokenLast = this.oldText.tokens[ gaps[gap].oldLast ].token;
-					if ( ( token.indexOf( tokenFirst ) !== 0 ) || ( token.indexOf( tokenLast ) != token.length - tokenLast.length ) ) {
+					if (
+						token.indexOf( tokenFirst ) !== 0 ||
+						token.indexOf( tokenLast !== token.length - tokenLast.length )
+					) {
 						continue;
 					}
 				}
-				else if ( ( gaps[gap].oldTokens == 1 ) && ( gaps[gap].newTokens == 3 ) ) {
+				else if ( gaps[gap].oldTokens === 1 && gaps[gap].newTokens === 3 ) {
 					var token = this.oldText.tokens[ gaps[gap].oldFirst ].token;
 					var tokenFirst = this.newText.tokens[ gaps[gap].newFirst ].token;
 					var tokenLast = this.newText.tokens[ gaps[gap].newLast ].token;
-					if ( ( token.indexOf( tokenFirst ) !== 0 ) || ( token.indexOf( tokenLast ) != token.length - tokenLast.length ) ) {
+					if (
+						token.indexOf( tokenFirst ) !== 0 ||
+						token.indexOf( tokenLast !== token.length - tokenLast.length )
+					) {
 						continue;
 					}
 				}
@@ -1081,7 +1283,7 @@ var WikEdDiff = function () {
 				gaps[gap].charSplit = true;
 			}
 
-			// Cycle trough new text tokens list and set charSplit
+			// Cycle through new text tokens list and set charSplit
 			else {
 				var i = gaps[gap].newFirst;
 				var j = gaps[gap].oldFirst;
@@ -1102,14 +1304,14 @@ var WikEdDiff = function () {
 					}
 
 					// Not same token length
-					if ( newToken.length != oldToken.length ) {
+					if ( newToken.length !== oldToken.length ) {
 
 						// Test for addition or deletion of internal string in tokens
 
 						// Find number of identical chars from left
 						var left = 0;
 						while ( left < shorterToken.length ) {
-							if ( newToken.charAt( left ) != oldToken.charAt( left ) ) {
+							if ( newToken.charAt( left ) !== oldToken.charAt( left ) ) {
 								break;
 							}
 							left ++;
@@ -1118,20 +1320,24 @@ var WikEdDiff = function () {
 						// Find number of identical chars from right
 						var right = 0;
 						while ( right < shorterToken.length ) {
-							if ( newToken.charAt( newToken.length - 1 - right ) != oldToken.charAt( oldToken.length - 1 - right ) ) {
+							if (
+								newToken.charAt( newToken.length - 1 - right ) !==
+								oldToken.charAt( oldToken.length - 1 - right )
+							) {
 								break;
 							}
 							right ++;
 						}
 
 						// No simple insertion or deletion of internal string
-						if ( left + right != shorterToken.length ) {
+						if ( left + right !== shorterToken.length ) {
 
-							// Not addition or deletion of flanking strings in tokens (smaller token not part of larger token )
-							if ( longerToken.indexOf( shorterToken ) == -1 ) {
+							// Not addition or deletion of flanking strings in tokens
+							// Smaller token not part of larger token
+							if ( longerToken.indexOf( shorterToken ) === -1 ) {
 
 								// Same text at start or end shorter than different text
-								if ( ( left < shorterToken.length / 2 ) && (right < shorterToken.length / 2) ) {
+								if ( left < shorterToken.length / 2 && (right < shorterToken.length / 2) ) {
 
 									// Do not split into chars this gap
 									charSplit = false;
@@ -1142,12 +1348,13 @@ var WikEdDiff = function () {
 					}
 
 					// Same token length
-					else if ( newToken != oldToken ) {
+					else if ( newToken !== oldToken ) {
 
 						// Tokens less than 50 % identical
 						var ident = 0;
-						for ( var pos = 0; pos < shorterToken.length; pos ++ ) {
-							if ( shorterToken.charAt( pos ) == longerToken.charAt( pos ) ) {
+						var tokenLength = shorterToken.length;
+						for ( var pos = 0; pos < tokenLength; pos ++ ) {
+							if ( shorterToken.charAt( pos ) === longerToken.charAt( pos ) ) {
 								ident ++;
 							}
 						}
@@ -1160,7 +1367,7 @@ var WikEdDiff = function () {
 					}
 
 					// Next list elements
-					if ( i == gaps[gap].newLast ) {
+					if ( i === gaps[gap].newLast ) {
 						break;
 					}
 					i = this.newText.tokens[i].next;
@@ -1170,20 +1377,24 @@ var WikEdDiff = function () {
 			}
 		}
 
-		/** Refine words into chars in selected gaps */
+		/** Refine words into chars in selected gaps. */
 
-		for ( var gap = 0; gap < gaps.length; gap ++ ) {
+		var gapsLength = gaps.length;
+		for ( var gap = 0; gap < gapsLength; gap ++ ) {
 			if ( gaps[gap].charSplit === true ) {
 
-				// Cycle trough new text tokens list, link spaces, and split into chars
+				// Cycle through new text tokens list, link spaces, and split into chars
 				var i = gaps[gap].newFirst;
 				var j = gaps[gap].oldFirst;
 				var newGapLength = i - gaps[gap].newLast;
 				var oldGapLength = j - gaps[gap].oldLast;
-				while ( ( i !== null ) || ( j !== null ) ) {
+				while ( i !== null || j !== null ) {
 
 					// Link identical tokens (spaces) to keep char refinement to words
-					if ( ( newGapLength == oldGapLength ) && ( this.newText.tokens[i].token == this.oldText.tokens[j].token ) ) {
+					if (
+						newGapLength === oldGapLength &&
+						this.newText.tokens[i].token === this.oldText.tokens[j].token
+					) {
 						this.newText.tokens[i].link = j;
 						this.oldText.tokens[j].link = i;
 					}
@@ -1199,10 +1410,10 @@ var WikEdDiff = function () {
 					}
 
 					// Next list elements
-					if ( i == gaps[gap].newLast ) {
+					if ( i === gaps[gap].newLast ) {
 						i = null;
 					}
-					if ( j == gaps[gap].oldLast ) {
+					if ( j === gaps[gap].oldLast ) {
 						j = null;
 					}
 					if ( i !== null ) {
@@ -1219,7 +1430,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Move gaps with ambiguous identical fronts to last newline border or otherwise last word border
+	 * Move gaps with ambiguous identical fronts to last newline border or otherwise last word border.
 	 *
 	 * @param[in/out] wikEdDiffText text, textLinked These two are newText and oldText
 	 */
@@ -1228,15 +1439,15 @@ var WikEdDiff = function () {
 		// Cycle through tokens list
 		var i = text.first;
 		var gapStart = null;
-		while ( ( i !== null ) && ( text.tokens[i] !== null ) ) {
+		while ( i !== null && text.tokens[i] !== null ) {
 
 			// Remember gap start
-			if ( ( gapStart === null ) && ( text.tokens[i].link === null ) ) {
+			if ( gapStart === null && text.tokens[i].link === null ) {
 				gapStart = i;
 			}
 
 			// Find gap end
-			else if ( ( gapStart !== null ) && ( text.tokens[i].link !== null ) ) {
+			else if ( gapStart !== null && text.tokens[i].link !== null ) {
 				var gapFront = gapStart;
 				var gapBack = text.tokens[i].prev;
 
@@ -1244,9 +1455,11 @@ var WikEdDiff = function () {
 				var front = gapFront;
 				var back = text.tokens[gapBack].next;
 				if (
-					( front !== null ) && ( back !== null ) &&
-					( text.tokens[front].link === null ) && ( text.tokens[back].link !== null ) &&
-					( text.tokens[front].token === text.tokens[back].token )
+					front !== null &&
+					back !== null &&
+					text.tokens[front].link === null &&
+					text.tokens[back].link !== null &&
+					text.tokens[front].token === text.tokens[back].token
 				) {
 					text.tokens[front].link = text.tokens[back].link;
 					textLinked.tokens[ text.tokens[front].link ].link = front;
@@ -1264,25 +1477,28 @@ var WikEdDiff = function () {
 				var back = gapBack;
 				var gapFrontBlankTest = this.config.regExp.slideBorder.test( text.tokens[gapFront].token );
 				var frontStop = front;
-				if  ( text.tokens[back].link === null ) {
+				if ( text.tokens[back].link === null ) {
 					while (
-						( front !== null ) && ( back !== null ) &&
-						( text.tokens[front].link !== null ) &&
-						( text.tokens[front].token == text.tokens[back].token )
+						front !== null &&
+						back !== null &&
+						text.tokens[front].link !== null &&
+						text.tokens[front].token === text.tokens[back].token
 					) {
-
 						front = text.tokens[front].prev;
 						back = text.tokens[back].prev;
-
-						// Stop at line break
 						if ( front !== null ) {
+
+							// Stop at line break
 							if ( this.config.regExp.slideStop.test( text.tokens[front].token ) === true ) {
 								frontStop = front;
 								break;
 							}
 
-							// Stop at first word border (blank/word or word/blank )
-							if ( this.config.regExp.slideBorder.test( text.tokens[front].token ) !== gapFrontBlankTest ) {
+							// Stop at first word border (blank/word or word/blank)
+							if (
+								this.config.regExp.slideBorder.test( text.tokens[front].token ) !==
+								gapFrontBlankTest
+							) {
 								frontStop = front;
 							}
 						}
@@ -1293,9 +1509,12 @@ var WikEdDiff = function () {
 				var front = text.tokens[gapFront].prev;
 				var back = gapBack;
 				while (
-					( front !== null ) && ( back !== null ) && ( front !== frontStop ) &&
-					( text.tokens[front].link !== null ) && ( text.tokens[back].link === null ) &&
-					( text.tokens[front].token == text.tokens[back].token )
+					front !== null &&
+					back !== null &&
+					front !== frontStop &&
+					text.tokens[front].link !== null &&
+					text.tokens[back].link === null &&
+					text.tokens[front].token === text.tokens[back].token
 				) {
 					text.tokens[back].link = text.tokens[front].link;
 					textLinked.tokens[ text.tokens[back].link ].link = back;
@@ -1318,7 +1537,7 @@ var WikEdDiff = function () {
 	 * Steps:
 	 *   Pass 1: parse new text into symbol table
 	 *   Pass 2: parse old text into symbol table
-	 *   Pass 3: connect unique matched tokens
+	 *   Pass 3: connect unique matching tokens
 	 *   Pass 4: connect adjacent identical tokens downwards
 	 *   Pass 5: connect adjacent identical tokens upwards
 	 *   Repeat with empty symbol table (against crossed-over gaps)
@@ -1329,44 +1548,71 @@ var WikEdDiff = function () {
 	 * @param string level Split level: 'paragraph', 'sentence', 'chunk', 'word', or 'character'
 	 *
 	 * Optionally for recursive or repeated calls:
-	 * @param bool repeat Repeat with empty symbol table
+	 * @param bool repeating Currently repeating with empty symbol table
 	 * @param bool recurse Enable recursion
 	 * @param int newStart, newEnd, oldStart, oldEnd Text object tokens indices
 	 * @param int recursionLevel Recursion level
 	 * @param[in/out] WikEdDiffText newText, oldText Text object, tokens list link property
 	 */
-	this.calculateDiff = function ( symbols, level, repeat, recurse, newStart, newEnd, oldStart, oldEnd, recursionLevel ) {
-
-		if ( recursionLevel === undefined ) {
-			recursionLevel = 0;
-		}
+	this.calculateDiff = function (
+		level,
+		recurse,
+		repeating,
+		newStart,
+		oldStart,
+		up,
+		recursionLevel
+	) {
 
 		// Set defaults
+		if ( repeating === undefined ) { repeating = false; }
+		if ( recurse === undefined ) { recurse = false; }
 		if ( newStart === undefined ) { newStart = this.newText.first; }
-		if ( newEnd === undefined ) { newEnd = this.newText.last; }
 		if ( oldStart === undefined ) { oldStart = this.oldText.first; }
-		if ( oldEnd === undefined ) { oldEnd = this.oldText.last; }
+		if ( up === undefined ) { up = false; }
+		if ( recursionLevel === undefined ) { recursionLevel = 0; }
 
 		// Start timers
-		if ( ( this.config.timer === true ) && ( repeat !== true ) && ( recursionLevel === 0 ) ) {
+		if ( this.config.timer === true && repeating === false && recursionLevel === 0 ) {
 			this.time( level );
 		}
-		if ( ( this.config.timer === true ) && ( repeat !== true ) ) {
+		if ( this.config.timer === true && repeating === false ) {
 			this.time( level + recursionLevel );
 		}
 
-		// Limit recursion depth
-		if ( recursionLevel > 10 ) {
-			return;
+		// get object symbols table and linked region borders
+		var symbols;
+		var bordersDown;
+		var bordersUp;
+		if ( recursionLevel === 0 && repeating === false ) {
+			symbols = this.symbols;
+			bordersDown = this.bordersDown;
+			bordersUp = this.bordersUp;
 		}
+
+		// create empty local symbols table and linked region borders arrays
+		else {
+			symbols = {
+				token: [],
+				hashTable: {},
+				linked: false
+			};
+			bordersDown = [];
+			bordersUp = [];
+		}
+
+
+		// updated versions of linked region borders
+		var bordersUpNext = [];
+		var bordersDownNext = [];
 
 		/**
 		 * Pass 1: parse new text into symbol table.
 		 */
 
-		// Cycle trough new text tokens list
+		// Cycle through new text tokens list
 		var i = newStart;
-		while ( ( i !== null ) && ( this.newText.tokens[i] !== null ) ) {
+		while ( i !== null && this.newText.tokens[i] !== null ) {
 			if ( this.newText.tokens[i].link === null ) {
 
 				// Add new entry to symbol table
@@ -1391,20 +1637,27 @@ var WikEdDiff = function () {
 				}
 			}
 
-			// Next list element
-			if ( i == newEnd ) {
+			// Stop after gap if recursing
+			else if ( recursionLevel > 0 ) {
 				break;
 			}
-			i = this.newText.tokens[i].next;
+
+			// get next token
+			if ( up === false ) {
+				i = this.newText.tokens[i].next;
+			}
+			else {
+				i = this.newText.tokens[i].prev;
+			}
 		}
 
 		/**
 		 * Pass 2: parse old text into symbol table.
 		 */
 
-		// Cycle trough old text tokens list
+		// Cycle through old text tokens list
 		var j = oldStart;
-		while ( ( j !== null ) && ( this.oldText.tokens[j] !== null ) ) {
+		while ( j !== null && this.oldText.tokens[j] !== null ) {
 			if ( this.oldText.tokens[j].link === null ) {
 
 				// Add new entry to symbol table
@@ -1432,22 +1685,30 @@ var WikEdDiff = function () {
 				}
 			}
 
-			// Next list element
-			if ( j === oldEnd ) {
+			// Stop after gap if recursing
+			else if ( recursionLevel > 0 ) {
 				break;
 			}
-			j = this.oldText.tokens[j].next;
+
+			// get next token
+			if ( up === false ) {
+				j = this.oldText.tokens[j].next;
+			}
+			else {
+				j = this.oldText.tokens[j].prev;
+			}
 		}
 
 		/**
 		 * Pass 3: connect unique tokens.
 		 */
 
-		// Cycle trough symbol array
-		for ( var i = 0; i < symbols.token.length; i ++ ) {
+		// Cycle through symbol array
+		var symbolsLength = symbols.token.length;
+		for ( var i = 0; i < symbolsLength; i ++ ) {
 
 			// Find tokens in the symbol table that occur only once in both versions
-			if ( ( symbols.token[i].newCount == 1 ) && ( symbols.token[i].oldCount == 1 ) ) {
+			if ( symbols.token[i].newCount === 1 && symbols.token[i].oldCount === 1 ) {
 				var newToken = symbols.token[i].newToken;
 				var oldToken = symbols.token[i].oldToken;
 
@@ -1455,31 +1716,44 @@ var WikEdDiff = function () {
 				if ( this.newText.tokens[newToken].link === null ) {
 
 					// Do not use spaces as unique markers
-					if ( /^\s+$/.test(this.newText.tokens[newToken].token ) === false) {
+					if (
+						this.config.regExp.blankOnlyToken.test( this.newText.tokens[newToken].token ) === true
+					) {
 
+						// Link new an old tokens
 						this.newText.tokens[newToken].link = oldToken;
 						this.oldText.tokens[oldToken].link = newToken;
 						symbols.linked = true;
 
+						// save linked region borders
+						bordersDown.push( [newToken, oldToken] );
+						bordersUp.push( [newToken, oldToken] );
+
 						// Check if token contains unique word
 						if ( recursionLevel === 0 ) {
 							var unique = false;
-							if ( level == 'character' ) {
+							if ( level === 'character' ) {
 								unique = true;
 							}
 							else {
 								var token = this.newText.tokens[newToken].token;
-								var words = ( token.match( this.config.regExp.countWords ) || [] ).concat( token.match( this.config.regExp.countChunks ) || [] );
+								var words =
+									( token.match( this.config.regExp.countWords ) || [] ).length +
+									( token.match( this.config.regExp.countChunks ) || [] ).length;
 
 								// Unique if longer than min block length
-								if ( words.length >= this.config.blockMinLength ) {
+								if ( words >= this.config.blockMinLength ) {
 									unique = true;
 								}
 
 								// Unique if it contains at least one unique word
 								else {
-									for ( var word = 0; word < words.length; word ++ ) {
-										if ( ( this.oldText.words[ words[word] ] == 1 ) && ( this.newText.words[ words[word] ] == 1 ) ) {
+									var wordsLength = words.length;
+									for ( var word = 0; word < wordsLength; word ++ ) {
+										if (
+											this.oldText.words[ words[word] ] === 1 &&
+											this.newText.words[ words[word] ] === 1
+										) {
 											unique = true;
 											break;
 										}
@@ -1505,284 +1779,250 @@ var WikEdDiff = function () {
 			 * Pass 4: connect adjacent identical tokens downwards.
 			 */
 
-			// Get surrounding connected tokens
-			var i = newStart;
-			if ( this.newText.tokens[i].prev !== null ) {
-				i = this.newText.tokens[i].prev;
-			}
-			var iStop = newEnd;
-			if ( this.newText.tokens[iStop].next !== null ) {
-				iStop = this.newText.tokens[iStop].next;
-			}
-			var j = null;
+			// Cycle through list of linked new text tokens
+			var bordersLength = bordersDown.length;
+			for ( var match = 0; match < bordersLength; match ++ ) {
+				var i = bordersDown[match][0];
+				var j = bordersDown[match][1];
 
-			// Cycle trough new text tokens list down
-			do {
+				// Next down
+				var iMatch = i;
+				var jMatch = j;
+				i = this.newText.tokens[i].next;
+				j = this.oldText.tokens[j].next;
 
-				// Connected pair
-				var link = this.newText.tokens[i].link;
-				if ( link !== null ) {
-					j = this.oldText.tokens[link].next;
-				}
+				// Cycle through new text list gap region downwards
+				while (
+					i !== null &&
+					j !== null &&
+					this.newText.tokens[i].link === null &&
+					this.oldText.tokens[j].link === null
+				) {
 
-				// Connect if tokens are the same
-				else if ( ( j !== null ) && ( this.oldText.tokens[j].link === null ) && ( this.newText.tokens[i].token == this.oldText.tokens[j].token ) ) {
-					this.newText.tokens[i].link = j;
-					this.oldText.tokens[j].link = i;
+					// Connect if same token
+					if ( this.newText.tokens[i].token === this.oldText.tokens[j].token ) {
+						this.newText.tokens[i].link = j;
+						this.oldText.tokens[j].link = i;
+					}
+
+					// Not a match yet, maybe in next refinement level
+					else {
+						bordersDownNext.push( [iMatch, jMatch] );
+						break;
+					}
+
+					// Next token down
+					iMatch = i;
+					jMatch = j;
+					i = this.newText.tokens[i].next;
 					j = this.oldText.tokens[j].next;
 				}
-
-				// Not same
-				else {
-					j = null;
-				}
-				i = this.newText.tokens[i].next;
-			} while ( i !== iStop );
+			}
 
 			/**
 			 * Pass 5: connect adjacent identical tokens upwards.
 			 */
 
-			// Get surrounding connected tokens
-			var i = newEnd;
-			if ( this.newText.tokens[i].next !== null ) {
-				i = this.newText.tokens[i].next;
-			}
-			var iStop = newStart;
-			if ( this.newText.tokens[iStop].prev !== null ) {
-				iStop = this.newText.tokens[iStop].prev;
-			}
-			var j = null;
+			// Cycle through list of connected new text tokens
+			var bordersLength = bordersUp.length;
+			for ( var match = 0; match < bordersLength; match ++ ) {
+				var i = bordersUp[match][0];
+				var j = bordersUp[match][1];
 
-			// Cycle trough new text tokens list up
-			do {
+				// Next up
+				var iMatch = i;
+				var jMatch = j;
+				i = this.newText.tokens[i].prev;
+				j = this.oldText.tokens[j].prev;
 
-				// Connected pair
-				var link = this.newText.tokens[i].link;
-				if ( link !== null ) {
-					j = this.oldText.tokens[link].prev;
-				}
+				// Cycle through new text gap region upwards
+				while (
+					i !== null &&
+					j !== null &&
+					this.newText.tokens[i].link === null &&
+					this.oldText.tokens[j].link === null
+				) {
 
-				// Connect if tokens are the same
-				else if ( ( j !== null ) && ( this.oldText.tokens[j].link === null ) && ( this.newText.tokens[i].token == this.oldText.tokens[j].token ) ) {
-					this.newText.tokens[i].link = j;
-					this.oldText.tokens[j].link = i;
+					// Connect if same token
+					if ( this.newText.tokens[i].token === this.oldText.tokens[j].token ) {
+						this.newText.tokens[i].link = j;
+						this.oldText.tokens[j].link = i;
+					}
+
+					// Not a match yet, maybe in next refinement level
+					else {
+						bordersUpNext.push( [iMatch, jMatch] );
+						break;
+					}
+
+					// Next token up
+					iMatch = i;
+					jMatch = j;
+					i = this.newText.tokens[i].prev;
 					j = this.oldText.tokens[j].prev;
 				}
-
-				// Not same
-				else {
-					j = null;
-				}
-				i = this.newText.tokens[i].prev;
-			} while ( i !== iStop );
+			}
 
 			/**
-			 * Connect adjacent identical tokens downwards from text start,
-			 * treat boundary as connected, stop after first connected token.
+			 * Connect adjacent identical tokens downwards from text start.
+			 * Treat boundary as connected, stop after first connected token.
 			 */
 
 			// Only for full text diff
-			if ( ( newStart == this.newText.first ) && ( newEnd == this.newText.last ) ) {
+			if ( recursionLevel === 0 && repeating === false ) {
 
 				// From start
 				var i = this.newText.first;
 				var j = this.oldText.first;
+				var iMatch = null;
+				var jMatch = null;
 
-				// Cycle trough new text tokens list down, connect identical tokens, stop after first connected token
-				while ( ( i !== null ) && ( j !== null ) && ( this.newText.tokens[i].link === null ) && ( this.oldText.tokens[j].link === null ) && ( this.newText.tokens[i].token == this.oldText.tokens[j].token ) ) {
+				// Cycle through old text tokens down
+				// Connect identical tokens, stop after first connected token
+				while (
+					i !== null &&
+					j !== null &&
+					this.newText.tokens[i].link === null &&
+					this.oldText.tokens[j].link === null &&
+					this.newText.tokens[i].token === this.oldText.tokens[j].token
+				) {
 					this.newText.tokens[i].link = j;
 					this.oldText.tokens[j].link = i;
+					iMatch = i;
+					jMatch = j;
 					i = this.newText.tokens[i].next;
 					j = this.oldText.tokens[j].next;
 				}
+				if ( iMatch !== null ) {
+					bordersDownNext.push( [iMatch, jMatch] );
+				}
 
 				// From end
-				var i = this.newText.last;
-				var j = this.oldText.last;
+				i = this.newText.last;
+				j = this.oldText.last;
+				iMatch = null;
+				jMatch = null;
 
-				// Cycle trough old text tokens list up, connect identical tokens, stop after first connected token
-				while ( ( i !== null ) && ( j !== null ) && ( this.newText.tokens[i].link === null ) && ( this.oldText.tokens[j].link === null ) && ( this.newText.tokens[i].token == this.oldText.tokens[j].token ) ) {
+				// Cycle through old text tokens up
+				// Connect identical tokens, stop after first connected token
+				while (
+					i !== null &&
+					j !== null &&
+					this.newText.tokens[i].link === null &&
+					this.oldText.tokens[j].link === null &&
+					this.newText.tokens[i].token === this.oldText.tokens[j].token
+				) {
 					this.newText.tokens[i].link = j;
 					this.oldText.tokens[j].link = i;
+					iMatch = i;
+					jMatch = j;
 					i = this.newText.tokens[i].prev;
 					j = this.oldText.tokens[j].prev;
 				}
+				if ( iMatch !== null ) {
+					bordersUpNext.push( [iMatch, jMatch] );
+				}
+			}
+
+			// save updated linked region borders to object
+			if ( recursionLevel === 0 && repeating === false ) {
+				this.bordersDown = bordersDownNext;
+				this.bordersUp = bordersUpNext;
+			}
+
+			// merge local updated linked region borders into object
+			else {
+				this.bordersDown = this.bordersDown.concat( bordersDownNext );
+				this.bordersUp = this.bordersUp.concat( bordersUpNext );
+			}
+
+
+			/**
+			 * Repeat once with empty symbol table to link hidden unresolved common tokens in cross-overs.
+			 * ("and" in "and this a and b that" -> "and this a and b that")
+			 */
+
+			if ( repeating === false && this.config.repeatedDiff === true ) {
+				var repeat = true;
+				this.calculateDiff( level, recurse, repeat, newStart, oldStart, up, recursionLevel );
 			}
 
 			/**
-			 * Repeat with empty symbol table to link hidden unresolved common tokens in cross-overs
-			 * ("and" in "and this a and b that" -> "and this a and b that").
+			 * Refine by recursively diffing not linked regions with new symbol table.
+			 * At word and character level only.
+			 * Helps against gaps caused by addition of common tokens around sequences of common tokens.
 			 */
 
-			// New empty symbols object
-			if ( repeat !== true ) {
-				var symbolsRepeat = {
-					token:  [],
-					hashTable:   {},
-					linked: false
-				};
-				this.calculateDiff( symbolsRepeat, level, true, false, newStart, newEnd, oldStart, oldEnd );
-			}
-
-			/**
-			 * Refine by recursively diffing unresolved regions with empty symbol table at word level
-			 * Helps against gaps caused by addition of common tokens around sequences of common tokens
-			 */
-
-			if ( ( recurse === true ) && ( this.config.recursiveDiff === true ) ) {
+			if (
+				recurse === true &&
+				this.config['recursiveDiff'] === true &&
+				recursionLevel < this.config.recursionMax
+			) {
 
 				/**
-				 * Recursively diff still unresolved regions downwards.
+				 * Recursively diff gap downwards.
 				 */
 
-				// Cycle trough new text tokens list
-				var i = newStart;
-				var j = oldStart;
+				// Cycle through list of linked region borders
+				var bordersLength = bordersDownNext.length;
+				for ( match = 0; match < bordersLength; match ++ ) {
+					var i = bordersDownNext[match][0];
+					var j = bordersDownNext[match][1];
 
-				while ( ( i !== null ) && ( this.newText.tokens[i] !== null ) ) {
-
-					// Get j from previous tokens match
-					var iPrev = this.newText.tokens[i].prev;
-					if ( iPrev !== null ) {
-						var jPrev = this.newText.tokens[iPrev].link;
-						if ( jPrev !== null ) {
-							j = this.oldText.tokens[jPrev].next;
-						}
-					}
-
-					// Check for the start of an unresolved sequence
-					if ( ( j !== null ) && ( this.oldText.tokens[j] !== null ) && ( this.newText.tokens[i].link === null ) && ( this.oldText.tokens[j].link === null ) ) {
-
-						// Determine the limits of the unresolved new sequence
-						var iStart = i;
-						var iEnd = null;
-						var iLength = 0;
-						var iNext = i;
-						while ( ( iNext !== null ) && ( this.newText.tokens[iNext].link === null ) ) {
-							iEnd = iNext;
-							iLength ++;
-							if ( iEnd == newEnd ) {
-								break;
-							}
-							iNext = this.newText.tokens[iNext].next;
-						}
-
-						// Determine the limits of the unresolved old sequence
-						var jStart = j;
-						var jEnd = null;
-						var jLength = 0;
-						var jNext = j;
-						while ( ( jNext !== null ) && ( this.oldText.tokens[jNext].link === null ) ) {
-							jEnd = jNext;
-							jLength ++;
-							if ( jEnd == oldEnd ) {
-								break;
-							}
-							jNext = this.oldText.tokens[jNext].next;
-						}
-
-						// Recursively diff the unresolved sequence
-						if ( ( iLength > 1 ) || ( jLength > 1 ) ) {
-
-							// New empty symbols object for sub-region
-							var symbolsRecurse = {
-								token:  [],
-								hashTable:   {},
-								linked: false
-							};
-							this.calculateDiff( symbolsRecurse, level, false, true, iStart, iEnd, jStart, jEnd, recursionLevel + 1 );
-						}
-						i = iEnd;
-					}
-
-					// Next list element
-					if ( i == newEnd ) {
-						break;
-					}
+					// Next token down
 					i = this.newText.tokens[i].next;
+					j = this.oldText.tokens[j].next;
+
+					// Start recursion at first gap token pair
+					if (
+						i !== null &&
+						j !== null &&
+						this.newText.tokens[i].link === null &&
+						this.oldText.tokens[j].link === null
+					) {
+						var repeat = false;
+						var dirUp = false;
+						this.calculateDiff( level, recurse, repeat, i, j, dirUp, recursionLevel + 1 );
+					}
 				}
 
 				/**
-				 * Recursively diff still unresolved regions upwards.
+				 * Recursively diff gap upwards.
 				 */
 
-				// Cycle trough new text tokens list
-				var i = newEnd;
-				var j = oldEnd;
-				while ( ( i !== null ) && ( this.newText.tokens[i] !== null ) ) {
+				// Cycle through list of linked region borders
+				var bordersLength = bordersUpNext.length;
+				for ( match = 0; match < bordersLength; match ++ ) {
+					var i = bordersUpNext[match][0];
+					var j = bordersUpNext[match][1];
 
-					// Get j from next matched tokens
-					var iPrev = this.newText.tokens[i].next;
-					if ( iPrev !== null ) {
-						var jPrev = this.newText.tokens[iPrev].link;
-						if ( jPrev !== null ) {
-							j = this.oldText.tokens[jPrev].prev;
-						}
-					}
-
-					// Check for the start of an unresolved sequence
-					if ( ( j !== null ) && ( this.oldText.tokens[j] !== null ) && ( this.newText.tokens[i].link === null ) && ( this.oldText.tokens[j].link === null ) ) {
-
-						// Determine the limits of the unresolved new sequence
-						var iStart = null;
-						var iEnd = i;
-						var iLength = 0;
-						var iNext = i;
-						while ( ( iNext !== null ) && ( this.newText.tokens[iNext].link === null ) ) {
-							iStart = iNext;
-							iLength ++;
-							if ( iStart == newStart ) {
-								break;
-							}
-							iNext = this.newText.tokens[iNext].prev;
-						}
-
-						// Determine the limits of the unresolved old sequence
-						var jStart = null;
-						var jEnd = j;
-						var jLength = 0;
-						var jNext = j;
-						while ( ( jNext !== null ) && ( this.oldText.tokens[jNext].link === null ) ) {
-							jStart = jNext;
-							jLength ++;
-							if ( jStart == oldStart ) {
-								break;
-							}
-							jNext = this.oldText.tokens[jNext].prev;
-						}
-
-						// Recursively diff the unresolved sequence
-						if ( ( iLength > 1 ) || ( jLength > 1 ) ) {
-
-							// New empty symbols object for sub-region
-							var symbolsRecurse = {
-								token:  [],
-								hashTable:   {},
-								linked: false
-							};
-							this.calculateDiff( symbolsRecurse, level, false, true, iStart, iEnd, jStart, jEnd, recursionLevel + 1 );
-						}
-						i = iStart;
-					}
-
-					// Next list element
-					if ( i == newStart ) {
-						break;
-					}
+					// Next token up
 					i = this.newText.tokens[i].prev;
+					j = this.oldText.tokens[j].prev;
+
+					// Start recursion at first gap token pair
+					if (
+						i !== null &&
+						j !== null &&
+						this.newText.tokens[i].link === null &&
+						this.oldText.tokens[j].link === null
+					) {
+						var repeat = false;
+						var dirUp = true;
+						this.calculateDiff( level, recurse, repeat, i, j, dirUp, recursionLevel + 1 );
+					}
 				}
 			}
 		}
 
 		// Stop timers
-		if ( ( this.config.timer === true ) && ( repeat !== true ) ) {
+		if ( this.config.timer === true && repeating === false ) {
 			if ( this.recursionTimer[recursionLevel] === undefined ) {
 				this.recursionTimer[recursionLevel] = 0;
 			}
 			this.recursionTimer[recursionLevel] += this.timeEnd( level + recursionLevel, true );
 		}
-		if ( ( this.config.timer === true ) && ( repeat !== true ) && ( recursionLevel === 0 ) ) {
+		if ( this.config.timer === true && repeating === false && recursionLevel === 0 ) {
 			this.timeRecursionEnd( level );
 			this.timeEnd( level );
 		}
@@ -1792,7 +2032,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Main method for processing raw diff data, extracting deleted, inserted, and moved blocks
+	 * Main method for processing raw diff data, extracting deleted, inserted, and moved blocks.
 	 *
 	 * Scheme of blocks, sections, and groups (old block numbers):
 	 *   Old:      1    2 3D4   5E6    7   8 9 10  11
@@ -1835,14 +2075,14 @@ var WikEdDiff = function () {
 
 		// Convert groups to insertions/deletions if maximum block length is too short
 		var unlinkCount = 0;
-		if ( ( this.config.unlinkBlocks === true ) && ( this.config.blockMinLength > 0 ) ) {
+		if ( this.config.unlinkBlocks === true && this.config.blockMinLength > 0 ) {
 			if ( this.config.timer === true ) {
 				this.time( 'unlink' );
 			}
 
 			// Repeat as long as unlinking is possible
 			var unlinked = true;
-			while ( ( unlinked === true ) && ( unlinkCount < this.config.unlinkMax ) ) {
+			while ( unlinked === true && unlinkCount < this.config.unlinkMax ) {
 
 				// Convert '=' to '+'/'-' pairs
 				unlinked = this.unlinkBlocks();
@@ -1881,7 +2121,7 @@ var WikEdDiff = function () {
 		this.insertMarks();
 
 		// Debug log
-		if ( ( this.config.timer === true ) || ( this.config.debug === true ) ) {
+		if ( this.config.timer === true || this.config.debug === true ) {
 			console.log( 'Unlink count: ', unlinkCount );
 		}
 		if ( this.config.debug === true ) {
@@ -1893,7 +2133,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Collect identical corresponding matching ('=') blocks from old text and sort by new text
+	 * Collect identical corresponding matching ('=') blocks from old text and sort by new text.
 	 *
 	 * @param[in] WikEdDiffText newText, oldText Text objects
 	 * @param[in/out] array blocks Blocks table object
@@ -1905,13 +2145,13 @@ var WikEdDiff = function () {
 		// Clear blocks array
 		blocks.splice( 0 );
 
-		// Cycle through old text to find matched (linked) blocks
+		// Cycle through old text to find connected (linked, matched) blocks
 		var j = this.oldText.first;
 		var i = null;
 		while ( j !== null ) {
 
 			// Skip '-' blocks
-			while ( ( j !== null ) && ( this.oldText.tokens[j].link === null ) ) {
+			while ( j !== null && this.oldText.tokens[j].link === null ) {
 				j = this.oldText.tokens[j].next;
 			}
 
@@ -1925,7 +2165,7 @@ var WikEdDiff = function () {
 				var count = 0;
 				var unique = false;
 				var text = '';
-				while ( ( i !== null ) && ( j !== null ) && ( this.oldText.tokens[j].link == i ) ) {
+				while ( i !== null && j !== null && this.oldText.tokens[j].link === i ) {
 					var token = this.oldText.tokens[j].token;
 					count ++;
 					if ( this.newText.tokens[i].unique === true ) {
@@ -1963,7 +2203,8 @@ var WikEdDiff = function () {
 		} );
 
 		// Number blocks in new text order
-		for ( var block = 0; block < blocks.length; block ++ ) {
+		var blocksLength = blocks.length;
+		for ( var block = 0; block < blocksLength; block ++ ) {
 			blocks[block].newBlock = block;
 		}
 		return;
@@ -1972,7 +2213,7 @@ var WikEdDiff = function () {
 
 	/**
 	 * Collect independent block sections with no block move crosses
-	 *   outside a section for per-section determination of non-moving fixed groups
+	 * outside a section for per-section determination of non-moving fixed groups.
 	 *
 	 * @param[out] array sections Sections table object
 	 * @param[in/out] array blocks Blocks table object, section property
@@ -1986,7 +2227,8 @@ var WikEdDiff = function () {
 		sections.splice( 0 );
 
 		// Cycle through blocks
-		for ( var block = 0; block < blocks.length; block ++ ) {
+		var blocksLength = blocks.length;
+		for ( var block = 0; block < blocksLength; block ++ ) {
 
 			var sectionStart = block;
 			var sectionEnd = block;
@@ -1995,7 +2237,7 @@ var WikEdDiff = function () {
 			var sectionOldMax = oldMax;
 
 			// Check right
-			for ( var j = sectionStart + 1; j < blocks.length; j ++ ) {
+			for ( var j = sectionStart + 1; j < blocksLength; j ++ ) {
 
 				// Check for crossing over to the left
 				if ( blocks[j].oldNumber > oldMax ) {
@@ -2028,7 +2270,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Find groups of continuous old text blocks
+	 * Find groups of continuous old text blocks.
 	 *
 	 * @param[out] array groups Groups table object
 	 * @param[in/out] array blocks Blocks table object, group property
@@ -2042,7 +2284,8 @@ var WikEdDiff = function () {
 		groups.splice( 0 );
 
 		// Cycle through blocks
-		for ( var block = 0; block < blocks.length; block ++ ) {
+		var blocksLength = blocks.length;
+		for ( var block = 0; block < blocksLength; block ++ ) {
 			var groupStart = block;
 			var groupEnd = block;
 			var oldBlock = blocks[groupStart].oldBlock;
@@ -2054,10 +2297,10 @@ var WikEdDiff = function () {
 			var chars = blocks[block].chars;
 
 			// Check right
-			for ( var i = groupEnd + 1; i < blocks.length; i ++ ) {
+			for ( var i = groupEnd + 1; i < blocksLength; i ++ ) {
 
 				// Check for crossing over to the left
-				if ( blocks[i].oldBlock != oldBlock + 1 ) {
+				if ( blocks[i].oldBlock !== oldBlock + 1 ) {
 					break;
 				}
 				oldBlock = blocks[i].oldBlock;
@@ -2110,7 +2353,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Set longest sequence of increasing groups in sections as fixed (not moved)
+	 * Set longest sequence of increasing groups in sections as fixed (not moved).
 	 *
 	 * @param[in] array sections Sections table object
 	 * @param[in/out] array groups Groups table object, fixed property
@@ -2123,7 +2366,8 @@ var WikEdDiff = function () {
 		var sections = this.sections;
 
 		// Cycle through sections
-		for ( var section = 0; section < sections.length; section ++ ) {
+		var sectionsLength = sections.length;
+		for ( var section = 0; section < sectionsLength; section ++ ) {
 			var blockStart = sections[section].blockStart;
 			var blockEnd = sections[section].blockEnd;
 
@@ -2145,7 +2389,8 @@ var WikEdDiff = function () {
 			}
 
 			// Mark fixed groups
-			for ( var i = 0; i < maxPath.length; i ++ ) {
+			var maxPathLength = maxPath.length;
+			for ( var i = 0; i < maxPathLength; i ++ ) {
 				var group = maxPath[i];
 				groups[group].fixed = true;
 
@@ -2160,7 +2405,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Recusively find path of groups in increasing old group order with longest char length
+	 * Recusively find path of groups in increasing old group order with longest char length.
 	 *
 	 * @param int start Path start group
 	 * @param int groupEnd Path last group
@@ -2214,7 +2459,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Collect deletion ('-') blocks from old text
+	 * Collect deletion ('-') blocks from old text.
 	 *
 	 * @param[in] WikEdDiffText oldText Old Text object
 	 * @param[out] array blocks Blocks table object
@@ -2223,7 +2468,7 @@ var WikEdDiff = function () {
 
 		var blocks = this.blocks;
 
-		// Cycle through old text to find matched (linked) blocks
+		// Cycle through old text to find connected (linked, matched) blocks
 		var j = this.oldText.first;
 		var i = null;
 		while ( j !== null ) {
@@ -2232,7 +2477,7 @@ var WikEdDiff = function () {
 			var oldStart = j;
 			var count = 0;
 			var text = '';
-			while ( ( j !== null ) && ( this.oldText.tokens[j].link === null ) ) {
+			while ( j !== null && this.oldText.tokens[j].link === null ) {
 				count ++;
 				text += this.oldText.tokens[j].token;
 				j = this.oldText.tokens[j].next;
@@ -2262,7 +2507,7 @@ var WikEdDiff = function () {
 			// Skip '=' blocks
 			if ( j !== null ) {
 				i = this.oldText.tokens[j].link;
-				while ( ( i !== null ) && ( j !== null ) && ( this.oldText.tokens[j].link == i ) ) {
+				while ( i !== null && j !== null && this.oldText.tokens[j].link === i ) {
 					i = this.newText.tokens[i].next;
 					j = this.oldText.tokens[j].next;
 				}
@@ -2273,15 +2518,16 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Position deletion '-' blocks into new text order
+	 * Position deletion '-' blocks into new text order.
 	 * Deletion blocks move with fixed reference:
 	 *   Old:          1 D 2      1 D 2
 	 *                /     \    /   \ \
 	 *   New:        1 D     2  1     D 2
 	 *   Fixed:      *                  *
 	 *   newNumber:  1 1              2 2
+	 *
 	 * Marks '|' and deletions '-' get newNumber of reference block
-	 *   and are sorted around it by old text number
+	 * and are sorted around it by old text number.
 	 *
 	 * @param[in/out] array blocks Blocks table, newNumber, section, group, and fixed properties
 	 *
@@ -2298,15 +2544,17 @@ var WikEdDiff = function () {
 		} );
 
 		// Cycle through blocks in old text order
-		for ( var block = 0; block < blocksOld.length; block ++ ) {
+		var blocksOldLength = blocksOld.length;
+		for ( var block = 0; block < blocksOldLength; block ++ ) {
 			var delBlock = blocksOld[block];
 
 			// '-' block only
-			if ( delBlock.type != '-' ) {
+			if ( delBlock.type !== '-' ) {
 				continue;
 			}
 
-			// Find fixed '=' reference block from original block position to position '-' block, similar to position '|' code
+			// Find fixed '=' reference block from original block position to position '-' block
+			// Similar to position marks '|' code
 
 			// Get old text prev block
 			var prevBlockNumber = null;
@@ -2326,29 +2574,37 @@ var WikEdDiff = function () {
 
 			// Move after prev block if fixed
 			var refBlock = null;
-			if ( ( prevBlock !== null ) && ( prevBlock.type == '=' ) && ( prevBlock.fixed === true ) ) {
+			if ( prevBlock !== null && prevBlock.type === '=' && prevBlock.fixed === true ) {
 				refBlock = prevBlock;
 			}
 
 			// Move before next block if fixed
-			else if ( ( nextBlock !== null ) && ( nextBlock.type == '=' ) && ( nextBlock.fixed === true ) ) {
+			else if ( nextBlock !== null && nextBlock.type === '=' && nextBlock.fixed === true ) {
 				refBlock = nextBlock;
 			}
 
 			// Move after prev block if not start of group
-			else if ( ( prevBlock !== null ) && ( prevBlock.type == '=' ) && ( prevBlockNumber != groups[ prevBlock.group ].blockEnd ) ) {
+			else if (
+				prevBlock !== null &&
+				prevBlock.type === '=' &&
+				prevBlockNumber !== groups[ prevBlock.group ].blockEnd
+			) {
 				refBlock = prevBlock;
 			}
 
 			// Move before next block if not start of group
-			else if ( ( nextBlock !== null ) && ( nextBlock.type == '=' ) && ( nextBlockNumber != groups[ nextBlock.group ].blockStart ) ) {
+			else if (
+				nextBlock !== null &&
+				nextBlock.type === '=' &&
+				nextBlockNumber !== groups[ nextBlock.group ].blockStart
+			) {
 				refBlock = nextBlock;
 			}
 
 			// Move after closest previous fixed block
 			else {
 				for ( var fixed = block; fixed >= 0; fixed -- ) {
-					if ( ( blocksOld[fixed].type == '=' ) && ( blocksOld[fixed].fixed === true ) ) {
+					if ( blocksOld[fixed].type === '=' && blocksOld[fixed].fixed === true ) {
 						refBlock = blocksOld[fixed];
 						break;
 					}
@@ -2378,8 +2634,8 @@ var WikEdDiff = function () {
 
 	/**
 	 * Convert matching '=' blocks in groups into insertion/deletion ('+'/'-') pairs
-	 *   if too short and too common
-	 * Prevents fragmentated diffs for very different versions
+	 * if too short and too common.
+	 * Prevents fragmentated diffs for very different versions.
 	 *
 	 * @param[in] array blocks Blocks table object
 	 * @param[in/out] WikEdDiffText newText, oldText Text object, linked property
@@ -2393,13 +2649,14 @@ var WikEdDiff = function () {
 
 		// Cycle through groups
 		var unlinked = false;
-		for ( var group = 0; group < groups.length; group ++ ) {
+		var groupsLength = groups.length;
+		for ( var group = 0; group < groupsLength; group ++ ) {
 			var blockStart = groups[group].blockStart;
 			var blockEnd = groups[group].blockEnd;
 			// Unlink whole group if no block is at least blockMinLength words long and unique
-			if ( ( groups[group].maxWords < this.config.blockMinLength ) && ( groups[group].unique === false ) ) {
+			if ( groups[group].maxWords < this.config.blockMinLength && groups[group].unique === false ) {
 				for ( var block = blockStart; block <= blockEnd; block ++ ) {
-					if ( blocks[block].type == '=' ) {
+					if ( blocks[block].type === '=' ) {
 						this.unlinkSingleBlock( blocks[block] );
 						unlinked = true;
 					}
@@ -2411,10 +2668,10 @@ var WikEdDiff = function () {
 
 				// Unlink blocks from start
 				for ( var block = blockStart; block <= blockEnd; block ++ ) {
-					if ( blocks[block].type == '=' ) {
+					if ( blocks[block].type === '=' ) {
 
 						// Stop unlinking if more than one word or a unique word
-						if ( ( blocks[block].words > 1 ) || ( blocks[block].unique === true ) ) {
+						if ( blocks[block].words > 1 || blocks[block].unique === true ) {
 							break;
 						}
 						this.unlinkSingleBlock( blocks[block] );
@@ -2425,10 +2682,13 @@ var WikEdDiff = function () {
 
 				// Unlink blocks from end
 				for ( var block = blockEnd; block > blockStart; block -- ) {
-					if ( ( blocks[block].type == '=' ) ) {
+					if ( blocks[block].type === '=' ) {
 
 						// Stop unlinking if more than one word or a unique word
-						if ( ( blocks[block].words > 1 ) || ( ( blocks[block].words == 1 ) && ( blocks[block].unique === true ) ) ) {
+						if (
+							blocks[block].words > 1 ||
+							( blocks[block].words === 1 && blocks[block].unique === true )
+						) {
 							break;
 						}
 						this.unlinkSingleBlock( blocks[block] );
@@ -2442,7 +2702,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Unlink text tokens of single block, convert them into into insertion/deletion ('+'/'-') pairs
+	 * Unlink text tokens of single block, convert them into into insertion/deletion ('+'/'-') pairs.
 	 *
 	 * @param[in] array blocks Blocks table object
 	 * @param[out] WikEdDiffText newText, oldText Text objects, link property
@@ -2463,7 +2723,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Collect insertion ('+') blocks from new text
+	 * Collect insertion ('+') blocks from new text.
 	 *
 	 * @param[in] WikEdDiffText newText New Text object
 	 * @param[out] array blocks Blocks table object
@@ -2477,7 +2737,7 @@ var WikEdDiff = function () {
 		while ( i !== null ) {
 
 			// Jump over linked (matched) block
-			while ( ( i !== null ) && ( this.newText.tokens[i].link !== null ) ) {
+			while ( i !== null && this.newText.tokens[i].link !== null ) {
 				i = this.newText.tokens[i].next;
 			}
 
@@ -2486,7 +2746,7 @@ var WikEdDiff = function () {
 				var iStart = i;
 				var count = 0;
 				var text = '';
-				while ( ( i !== null ) && ( this.newText.tokens[i].link === null ) ) {
+				while ( i !== null && this.newText.tokens[i].link === null ) {
 					count ++;
 					text += this.newText.tokens[i].token;
 					i = this.newText.tokens[i].next;
@@ -2521,7 +2781,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Sort blocks by new text token number and update groups
+	 * Sort blocks by new text token number and update groups.
 	 *
 	 * @param[in/out] array groups Groups table object
 	 * @param[in/out] array blocks Blocks table object
@@ -2542,7 +2802,8 @@ var WikEdDiff = function () {
 
 		// Cycle through blocks and update groups with new block numbers
 		var group = null;
-		for ( var block = 0; block < blocks.length; block ++ ) {
+		var blocksLength = blocks.length;
+		for ( var block = 0; block < blocksLength; block ++ ) {
 			var blockGroup = blocks[block].group;
 			if ( blockGroup !== null ) {
 				if ( blockGroup !== group ) {
@@ -2558,7 +2819,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Set group numbers of insertion '+' blocks
+	 * Set group numbers of insertion '+' blocks.
 	 *
 	 * @param[in/out] array groups Groups table object
 	 * @param[in/out] array blocks Blocks table object, fixed and group properties
@@ -2569,7 +2830,8 @@ var WikEdDiff = function () {
 		var groups = this.groups;
 
 		// Set group numbers of '+' blocks inside existing groups
-		for ( var group = 0; group < groups.length; group ++ ) {
+		var groupsLength = groups.length;
+		for ( var group = 0; group < groupsLength; group ++ ) {
 			var fixed = groups[group].fixed;
 			for ( var block = groups[group].blockStart; block <= groups[group].blockEnd; block ++ ) {
 				if ( blocks[block].group === null ) {
@@ -2582,7 +2844,8 @@ var WikEdDiff = function () {
 		// Add remaining '+' blocks to new groups
 
 		// Cycle through blocks
-		for ( var block = 0; block < blocks.length; block ++ ) {
+		var blocksLength = blocks.length;
+		for ( var block = 0; block < blocksLength; block ++ ) {
 
 			// Skip existing groups
 			if ( blocks[block].group === null ) {
@@ -2608,7 +2871,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Mark original positions of moved groups
+	 * Mark original positions of moved groups.
 	 * Scheme: moved block marks at original positions relative to fixed groups:
 	 *   Groups:    3       7
 	 *           1 <|       |     (no next smaller fixed)
@@ -2618,10 +2881,12 @@ var WikEdDiff = function () {
 	 *              |      >|   5
 	 *              |       |>  9 (no next larger fixed)
 	 *   Fixed:     *       *
+	 *
 	 * Mark direction: groups.movedGroup.blockStart < groups.group.blockStart
-	 * Group side:     $groups.$movedGroup.oldNumber < $groups.$group.oldNumber
+	 * Group side:     groups.movedGroup.oldNumber < groups.group.oldNumber
+	 *
 	 * Marks '|' and deletions '-' get newNumber of reference block
-	 *   and are sorted around it by old text number
+	 * and are sorted around it by old text number.
 	 *
 	 * @param[in/out] array groups Groups table object, movedFrom property
 	 * @param[in/out] array blocks Blocks table object
@@ -2637,7 +2902,8 @@ var WikEdDiff = function () {
 		var blocksOld = blocks.slice();
 
 		// Enumerate copy
-		for ( var i = 0; i < blocksOld.length; i ++ ) {
+		var blocksOldLength = blocksOld.length;
+		for ( var i = 0; i < blocksOldLength; i ++ ) {
 			blocksOld[i].number = i;
 		}
 
@@ -2652,19 +2918,21 @@ var WikEdDiff = function () {
 
 		// Create lookup table: original to sorted
 		var lookupSorted = [];
-		for ( var i = 0; i < blocksOld.length; i ++ ) {
+		for ( var i = 0; i < blocksOldLength; i ++ ) {
 			lookupSorted[ blocksOld[i].number ] = i;
 		}
 
 		// Cycle through groups (moved group)
-		for ( var moved = 0; moved < groups.length; moved ++ ) {
+		var groupsLength = groups.length;
+		for ( var moved = 0; moved < groupsLength; moved ++ ) {
 			var movedGroup = groups[moved];
 			if ( movedGroup.fixed !== false ) {
 				continue;
 			}
 			var movedOldNumber = movedGroup.oldNumber;
 
-			// Find fixed '=' reference block from original block position to position '|' block, similar to position '-' code
+			// Find fixed '=' reference block from original block position to position '|' block
+			// Similar to position deletions '-' code
 
 			// Get old text prev block
 			var prevBlock = null;
@@ -2682,19 +2950,19 @@ var WikEdDiff = function () {
 
 			// Move after prev block if fixed
 			var refBlock = null;
-			if ( ( prevBlock !== null ) && ( prevBlock.type == '=' ) && ( prevBlock.fixed === true ) ) {
+			if ( prevBlock !== null && prevBlock.type === '=' && prevBlock.fixed === true ) {
 				refBlock = prevBlock;
 			}
 
 			// Move before next block if fixed
-			else if ( ( nextBlock !== null ) && ( nextBlock.type == '=' ) && ( nextBlock.fixed === true ) ) {
+			else if ( nextBlock !== null && nextBlock.type === '=' && nextBlock.fixed === true ) {
 				refBlock = nextBlock;
 			}
 
 			// Find closest fixed block to the left
 			else {
 				for ( var fixed = lookupSorted[ movedGroup.blockStart ] - 1; fixed >= 0; fixed -- ) {
-					if ( ( blocksOld[fixed].type == '=' ) && ( blocksOld[fixed].fixed === true ) ) {
+					if ( blocksOld[fixed].type === '=' && blocksOld[fixed].fixed === true ) {
 						refBlock = blocksOld[fixed];
 						break;
 					}
@@ -2762,7 +3030,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Collect diff fragment list for markup, create abstraction layer for customized diffs
+	 * Collect diff fragment list for markup, create abstraction layer for customized diffs.
 	 * Adds the following fagment types:
 	 *   '=', '-', '+'   same, deletion, insertion
 	 *   '<', '>'        mark left, mark right
@@ -2787,7 +3055,8 @@ var WikEdDiff = function () {
 		} );
 
 		// Cycle through groups
-		for ( var group = 0; group < groupsSort.length; group ++ ) {
+		var groupsSortLength = groupsSort.length;
+		for ( var group = 0; group < groupsSortLength; group ++ ) {
 			var blockStart = groupsSort[group].blockStart;
 			var blockEnd = groupsSort[group].blockEnd;
 
@@ -2813,7 +3082,7 @@ var WikEdDiff = function () {
 				var type = blocks[block].type;
 
 				// Add '=' unchanged text and moved block
-				if ( ( type == '=' ) || ( type == '-' ) || ( type == '+' ) ) {
+				if ( type === '=' || type === '-' || type === '+' ) {
 					fragments.push( {
 						text:  blocks[block].text,
 						type:  type,
@@ -2822,13 +3091,17 @@ var WikEdDiff = function () {
 				}
 
 				// Add '<' and '>' marks
-				else if ( type == '|' ) {
+				else if ( type === '|' ) {
 					var movedGroup = groups[ blocks[block].moved ];
 
 					// Get mark text
 					var markText = '';
-					for ( var movedBlock = movedGroup.blockStart; movedBlock <= movedGroup.blockEnd; movedBlock ++ ) {
-						if ( ( blocks[movedBlock].type == '=' ) || ( blocks[movedBlock].type == '-' ) ) {
+					for (
+						var movedBlock = movedGroup.blockStart;
+						movedBlock <= movedGroup.blockEnd;
+						movedBlock ++
+					) {
+						if ( blocks[movedBlock].type === '=' || blocks[movedBlock].type === '-' ) {
 							markText += blocks[movedBlock].text;
 						}
 					}
@@ -2862,12 +3135,13 @@ var WikEdDiff = function () {
 		}
 
 		// Cycle through fragments, join consecutive fragments of same type (i.e. '-' blocks)
-		for ( var fragment = 1; fragment < fragments.length; fragment ++ ) {
+		var fragmentsLength = fragments.length;
+		for ( var fragment = 1; fragment < fragmentsLength; fragment ++ ) {
 
 			// Check if joinable
 			if (
-				fragments[fragment].type == fragments[fragment - 1].type &&
-				fragments[fragment].color == fragments[fragment - 1].color &&
+				fragments[fragment].type === fragments[fragment - 1].type &&
+				fragments[fragment].color === fragments[fragment - 1].color &&
 				fragments[fragment].text !== '' && fragments[fragment - 1].text !== ''
 			) {
 
@@ -2887,7 +3161,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Clip unchanged sections from unmoved block text
+	 * Clip unchanged sections from unmoved block text.
 	 * Adds the following fagment types:
 	 *   '~', ' ~', '~ ' omission indicators
 	 *   '[', ']', ','   fragment start and end, fragment separator
@@ -2899,7 +3173,7 @@ var WikEdDiff = function () {
 		var fragments = this.fragments;
 
 		// Skip if only one fragment in containers, no change
-		if ( ( fragments.length == 5 ) ) {
+		if ( fragments.length === 5 ) {
 			return;
 		}
 
@@ -2934,18 +3208,20 @@ var WikEdDiff = function () {
 		}
 
 		// Cycle through fragments
-		for ( var fragment = 0; fragment < fragments.length; fragment ++ ) {
+		var fragmentsLength = fragments.length;
+		for ( var fragment = 0; fragment < fragmentsLength; fragment ++ ) {
 
 			// Skip if not an unmoved and unchanged block
 			var type = fragments[fragment].type;
 			var color = fragments[fragment].color;
-			if ( ( type !== '=' ) || ( color !== null ) ) {
+			if ( type !== '=' || color !== null ) {
 				continue;
 			}
 
 			// Skip if too short for clipping
 			var text = fragments[fragment].text;
-			if ( ( text.length < minRight ) && ( text.length < minLeft ) ) {
+			var textLength = text.length;
+			if ( textLength < minRight && textLength < minLeft ) {
 				continue;
 			}
 
@@ -2960,8 +3236,8 @@ var WikEdDiff = function () {
 			if ( lines[0] !== 0 ) {
 				lines.unshift( 0 );
 			}
-			if ( lastIndex !== text.length ) {
-				lines.push( text.length );
+			if ( lastIndex !== textLength ) {
+				lines.push( textLength );
 			}
 
 			// Get heading positions
@@ -2982,8 +3258,8 @@ var WikEdDiff = function () {
 			if ( paragraphs[0] !== 0 ) {
 				paragraphs.unshift( 0 );
 			}
-			if ( lastIndex !== text.length ) {
-				paragraphs.push( text.length );
+			if ( lastIndex !== textLength ) {
+				paragraphs.push( textLength );
 			}
 
 			// Determine ranges to keep on left and right side
@@ -2993,18 +3269,19 @@ var WikEdDiff = function () {
 			var rangeLeftType = '';
 
 			// Find clip pos from left, skip for first non-container block
-			if ( fragment != 2 ) {
+			if ( fragment !== 2 ) {
 
 				// Maximum lines to search from left
-				var rangeLeftMax = text.length;
+				var rangeLeftMax = textLength;
 				if ( this.config.clipLinesLeftMax < lines.length ) {
 					rangeLeftMax = lines[this.config.clipLinesLeftMax];
 				}
 
 				// Find first heading from left
 				if ( rangeLeft === null ) {
-					for ( var j = 0; j < headingsEnd.length; j ++ ) {
-						if ( ( headingsEnd[j] > this.config.clipHeadingLeft ) || ( headingsEnd[j] > rangeLeftMax ) ) {
+					var headingsLength = headingsEnd.length;
+					for ( var j = 0; j < headingsLength; j ++ ) {
+						if ( headingsEnd[j] > this.config.clipHeadingLeft || headingsEnd[j] > rangeLeftMax ) {
 							break;
 						}
 						rangeLeft = headingsEnd[j];
@@ -3015,8 +3292,12 @@ var WikEdDiff = function () {
 
 				// Find first paragraph from left
 				if ( rangeLeft === null ) {
-					for ( var j = 0; j < paragraphs.length; j ++ ) {
-						if ( ( paragraphs[j] > this.config.clipParagraphLeftMax ) || ( paragraphs[j] > rangeLeftMax ) ) {
+					var paragraphsLength = paragraphs.length;
+					for ( var j = 0; j < paragraphsLength; j ++ ) {
+						if (
+							paragraphs[j] > this.config.clipParagraphLeftMax ||
+							paragraphs[j] > rangeLeftMax
+						) {
 							break;
 						}
 						if ( paragraphs[j] > this.config.clipParagraphLeftMin ) {
@@ -3029,8 +3310,9 @@ var WikEdDiff = function () {
 
 				// Find first line break from left
 				if ( rangeLeft === null ) {
-					for ( var j = 0; j < lines.length; j ++ ) {
-						if ( ( lines[j] > this.config.clipLineLeftMax ) || ( lines[j] > rangeLeftMax ) ) {
+					var linesLength = lines.length;
+					for ( var j = 0; j < linesLength; j ++ ) {
+						if ( lines[j] > this.config.clipLineLeftMax || lines[j] > rangeLeftMax ) {
 							break;
 						}
 						if ( lines[j] > this.config.clipLineLeftMin ) {
@@ -3041,11 +3323,14 @@ var WikEdDiff = function () {
 					}
 				}
 
-				// Find blank from left
+				// Find first blank from left
 				if ( rangeLeft === null ) {
 					this.config.regExp.clipBlank.lastIndex = this.config.clipBlankLeftMin;
 					if ( ( regExpMatch = this.config.regExp.clipBlank.exec( text ) ) !== null ) {
-						if ( ( regExpMatch.index < this.config.clipBlankLeftMax ) && ( regExpMatch.index < rangeLeftMax ) ) {
+						if (
+							regExpMatch.index < this.config.clipBlankLeftMax &&
+							regExpMatch.index < rangeLeftMax
+						) {
 							rangeLeft = regExpMatch.index;
 							rangeLeftType = 'blank';
 						}
@@ -3068,7 +3353,7 @@ var WikEdDiff = function () {
 			}
 
 			// Find clip pos from right, skip for last non-container block
-			if ( fragment != fragments.length - 3 ) {
+			if ( fragment !== fragments.length - 3 ) {
 
 				// Maximum lines to search from right
 				var rangeRightMin = 0;
@@ -3079,7 +3364,10 @@ var WikEdDiff = function () {
 				// Find last heading from right
 				if ( rangeRight === null ) {
 					for ( var j = headings.length - 1; j >= 0; j -- ) {
-						if ( ( headings[j] < text.length - this.config.clipHeadingRight ) || ( headings[j] < rangeRightMin ) ) {
+						if (
+							headings[j] < textLength - this.config.clipHeadingRight ||
+							headings[j] < rangeRightMin
+						) {
 							break;
 						}
 						rangeRight = headings[j];
@@ -3091,10 +3379,13 @@ var WikEdDiff = function () {
 				// Find last paragraph from right
 				if ( rangeRight === null ) {
 					for ( var j = paragraphs.length - 1; j >= 0 ; j -- ) {
-						if ( ( paragraphs[j] < text.length - this.config.clipParagraphRightMax ) || ( paragraphs[j] < rangeRightMin ) ) {
+						if (
+							paragraphs[j] < textLength - this.config.clipParagraphRightMax ||
+							paragraphs[j] < rangeRightMin
+						) {
 							break;
 						}
-						if ( paragraphs[j] < text.length - this.config.clipParagraphRightMin ) {
+						if ( paragraphs[j] < textLength - this.config.clipParagraphRightMin ) {
 							rangeRight = paragraphs[j];
 							rangeRightType = 'paragraph';
 							break;
@@ -3105,10 +3396,13 @@ var WikEdDiff = function () {
 				// Find last line break from right
 				if ( rangeRight === null ) {
 					for ( var j = lines.length - 1; j >= 0; j -- ) {
-						if ( ( lines[j] < text.length - this.config.clipLineRightMax ) || ( lines[j] < rangeRightMin ) ) {
+						if (
+							lines[j] < textLength - this.config.clipLineRightMax ||
+							lines[j] < rangeRightMin
+						) {
 							break;
 						}
-						if ( lines[j] < text.length - this.config.clipLineRightMin ) {
+						if ( lines[j] < textLength - this.config.clipLineRightMin ) {
 							rangeRight = lines[j];
 							rangeRightType = 'line';
 							break;
@@ -3118,14 +3412,14 @@ var WikEdDiff = function () {
 
 				// Find last blank from right
 				if ( rangeRight === null ) {
-					var startPos = text.length - this.config.clipBlankRightMax;
+					var startPos = textLength - this.config.clipBlankRightMax;
 					if ( startPos < rangeRightMin ) {
 						startPos = rangeRightMin;
 					}
 					this.config.regExp.clipBlank.lastIndex = startPos;
 					var lastPos = null;
 					while ( ( regExpMatch = this.config.regExp.clipBlank.exec( text ) ) !== null ) {
-						if ( regExpMatch.index > text.length - this.config.clipBlankRightMin ) {
+						if ( regExpMatch.index > textLength - this.config.clipBlankRightMin ) {
 							if ( lastPos !== null ) {
 								rangeRight = lastPos;
 								rangeRightType = 'blank';
@@ -3138,8 +3432,8 @@ var WikEdDiff = function () {
 
 				// Fixed number of chars from right
 				if ( rangeRight === null ) {
-					if ( text.length - this.config.clipCharsRight > rangeRightMin ) {
-						rangeRight = text.length - this.config.clipCharsRight;
+					if ( textLength - this.config.clipCharsRight > rangeRightMin ) {
+						rangeRight = textLength - this.config.clipCharsRight;
 						rangeRightType = 'chars';
 					}
 				}
@@ -3152,7 +3446,7 @@ var WikEdDiff = function () {
 			}
 
 			// Check if we skip clipping if ranges are close together
-			if ( ( rangeLeft !== null ) && ( rangeRight !== null ) ) {
+			if ( rangeLeft !== null && rangeRight !== null ) {
 
 				// Skip if overlapping ranges
 				if ( rangeLeft > rangeRight ) {
@@ -3167,8 +3461,9 @@ var WikEdDiff = function () {
 
 				// Skip if lines too close
 				var skipLines = 0;
-				for ( var j = 0; j < lines.length; j ++ ) {
-					if ( ( lines[j] > rangeRight ) || ( skipLines > this.config.clipSkipLines ) ) {
+				var linesLength = lines.length;
+				for ( var j = 0; j < linesLength; j ++ ) {
+					if ( lines[j] > rangeRight || skipLines > this.config.clipSkipLines ) {
 						break;
 					}
 					if ( lines[j] > rangeLeft ) {
@@ -3181,7 +3476,7 @@ var WikEdDiff = function () {
 			}
 
 			// Skip if nothing to clip
-			if ( ( rangeLeft === null ) && ( rangeRight === null ) ) {
+			if ( rangeLeft === null && rangeRight === null ) {
 				continue;
 			}
 
@@ -3195,17 +3490,17 @@ var WikEdDiff = function () {
 				textLeft = textLeft.replace( this.config.regExp.clipTrimNewLinesLeft, '' );
 
 				// Get omission indicators, remove trailing blanks
-				if ( rangeLeftType == 'chars' ) {
+				if ( rangeLeftType === 'chars' ) {
 					omittedLeft = '~';
 					textLeft = textLeft.replace( this.config.regExp.clipTrimBlanksLeft, '' );
 				}
-				else if ( rangeLeftType == 'blank' ) {
+				else if ( rangeLeftType === 'blank' ) {
 					omittedLeft = ' ~';
 					textLeft = textLeft.replace( this.config.regExp.clipTrimBlanksLeft, '' );
 				}
 			}
 
-			// Split right text,
+			// Split right text
 			var textRight = null;
 			var omittedRight = null;
 			if ( rangeRight !== null ) {
@@ -3215,11 +3510,11 @@ var WikEdDiff = function () {
 				textRight = textRight.replace( this.config.regExp.clipTrimNewLinesRight, '' );
 
 				// Get omission indicators, remove leading blanks
-				if ( rangeRightType == 'chars' ) {
+				if ( rangeRightType === 'chars' ) {
 					omittedRight = '~';
 					textRight = textRight.replace( this.config.regExp.clipTrimBlanksRight, '' );
 				}
-				else if ( rangeRightType == 'blank' ) {
+				else if ( rangeRightType === 'blank' ) {
 					omittedRight = '~ ';
 					textRight = textRight.replace( this.config.regExp.clipTrimBlanksRight, '' );
 				}
@@ -3237,7 +3532,7 @@ var WikEdDiff = function () {
 			}
 
 			// Add fragment container and separator to list
-			if ( ( rangeLeft !== null ) && ( rangeRight !== null ) ) {
+			if ( rangeLeft !== null && rangeRight !== null ) {
 				fragments.splice( fragment ++, 0, { text: '', type: ']', color: null } );
 				fragments.splice( fragment ++, 0, { text: '', type: ',', color: null } );
 				fragments.splice( fragment ++, 0, { text: '', type: '[', color: null } );
@@ -3262,7 +3557,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Create html formatted diff code from diff fragments
+	 * Create html formatted diff code from diff fragments.
 	 *
 	 * @param[in] array fragments Fragments array, abstraction layer for diff code
 	 * @param string|undefined version
@@ -3274,14 +3569,15 @@ var WikEdDiff = function () {
 		var fragments = this.fragments;
 
 		// No change, only one unchanged block in containers
-		if ( ( fragments.length == 5 ) && ( fragments[2].type == '=' ) ) {
+		if ( fragments.length === 5 && fragments[2].type === '=' ) {
 			this.html = '';
 			return;
 		}
 
 		// Cycle through fragments
 		var htmlFragments = [];
-		for ( var fragment = 0; fragment < fragments.length; fragment ++ ) {
+		var fragmentsLength = fragments.length;
+		for ( var fragment = 0; fragment < fragmentsLength; fragment ++ ) {
 			var text = fragments[fragment].text;
 			var type = fragments[fragment].type;
 			var color = fragments[fragment].color;
@@ -3294,48 +3590,48 @@ var WikEdDiff = function () {
 			}
 
 			// Add container start markup
-			if ( type == '{' ) {
+			if ( type === '{' ) {
 				html = this.config.htmlCode.containerStart;
 			}
 
 			// Add container end markup
-			else if ( type == '}' ) {
+			else if ( type === '}' ) {
 				html = this.config.htmlCode.containerEnd;
 			}
 
 			// Add fragment start markup
-			if ( type == '[' ) {
+			if ( type === '[' ) {
 				html = this.config.htmlCode.fragmentStart;
 			}
 
 			// Add fragment end markup
-			else if ( type == ']' ) {
+			else if ( type === ']' ) {
 				html = this.config.htmlCode.fragmentEnd;
 			}
 
 			// Add fragment separator markup
-			else if ( type == ',' ) {
+			else if ( type === ',' ) {
 				html = this.config.htmlCode.separator;
 			}
 
 			// Add omission markup
-			if ( type == '~' ) {
+			if ( type === '~' ) {
 				html = this.config.htmlCode.omittedChars;
 			}
 
 			// Add omission markup
-			if ( type == ' ~' ) {
+			if ( type === ' ~' ) {
 				html = ' ' + this.config.htmlCode.omittedChars;
 			}
 
 			// Add omission markup
-			if ( type == '~ ' ) {
+			if ( type === '~ ' ) {
 				html = this.config.htmlCode.omittedChars + ' ';
 			}
 
 			// Add colored left-pointing block start markup
-			else if ( type == '(<' ) {
-				if ( version != 'old' ) {
+			else if ( type === '(<' ) {
+				if ( version !== 'old' ) {
 
 					// Get title
 					var title;
@@ -3358,8 +3654,8 @@ var WikEdDiff = function () {
 			}
 
 			// Add colored right-pointing block start markup
-			else if ( type == '(>' ) {
-				if ( version != 'old' ) {
+			else if ( type === '(>' ) {
+				if ( version !== 'old' ) {
 
 					// Get title
 					var title;
@@ -3382,17 +3678,17 @@ var WikEdDiff = function () {
 			}
 
 			// Add colored block end markup
-			else if ( type == ' )' ) {
-				if ( version != 'old' ) {
+			else if ( type === ' )' ) {
+				if ( version !== 'old' ) {
 					html = this.config.htmlCode.blockEnd;
 				}
 			}
 
 			// Add '=' (unchanged) text and moved block
-			if ( type == '=' ) {
+			if ( type === '=' ) {
 				text = this.htmlEscape( text );
 				if ( color !== null ) {
-					if ( version != 'old' ) {
+					if ( version !== 'old' ) {
 						html = this.markupBlanks( text, true );
 					}
 				}
@@ -3402,11 +3698,11 @@ var WikEdDiff = function () {
 			}
 
 			// Add '-' text
-			else if ( type == '-' ) {
-				if ( version != 'new' ) {
+			else if ( type === '-' ) {
+				if ( version !== 'new' ) {
 
 					// For old version skip '-' inside moved group
-					if ( ( version != 'old' ) || ( color === null ) ) {
+					if ( version !== 'old' || color === null ) {
 						text = this.htmlEscape( text );
 						text = this.markupBlanks( text, true );
 						if ( blank === true ) {
@@ -3421,8 +3717,8 @@ var WikEdDiff = function () {
 			}
 
 			// Add '+' text
-			else if ( type == '+' ) {
-				if ( version != 'old' ) {
+			else if ( type === '+' ) {
+				if ( version !== 'old' ) {
 					text = this.htmlEscape( text );
 					text = this.markupBlanks( text, true );
 					if ( blank === true ) {
@@ -3436,24 +3732,33 @@ var WikEdDiff = function () {
 			}
 
 			// Add '<' and '>' code
-			else if ( ( type == '<' ) || ( type == '>' ) ) {
-				if ( version != 'new' ) {
+			else if ( type === '<' || type === '>' ) {
+				if ( version !== 'new' ) {
 
 					// Display as deletion at original position
-					if ( ( this.config.showBlockMoves === false ) || ( version == 'old' ) ) {
+					if ( this.config.showBlockMoves === false || version === 'old' ) {
 						text = this.htmlEscape( text );
 						text = this.markupBlanks( text, true );
-						if ( version == 'old' ) {
+						if ( version === 'old' ) {
 							if ( this.config.coloredBlocks === true ) {
-								html = this.htmlCustomize( this.config.htmlCode.blockColoredStart, color ) + text + this.config.htmlCode.blockEnd;
+								html =
+									this.htmlCustomize( this.config.htmlCode.blockColoredStart, color ) +
+									text +
+									this.config.htmlCode.blockEnd;
 							}
 							else {
-								html = this.htmlCustomize( this.config.htmlCode.blockStart, color ) + text + this.config.htmlCode.blockEnd;
+								html =
+									this.htmlCustomize( this.config.htmlCode.blockStart, color ) +
+									text +
+									this.config.htmlCode.blockEnd;
 							}
 						}
 						else {
 							if ( blank === true ) {
-								html = this.config.htmlCode.deleteStartBlank + text + this.config.htmlCode.deleteEnd;
+								html =
+									this.config.htmlCode.deleteStartBlank +
+									text +
+									this.config.htmlCode.deleteEnd;
 							}
 							else {
 								html = this.config.htmlCode.deleteStart + text + this.config.htmlCode.deleteEnd;
@@ -3463,7 +3768,7 @@ var WikEdDiff = function () {
 
 					// Display as mark
 					else {
-						if ( type == '<' ) {
+						if ( type === '<' ) {
 							if ( this.config.coloredBlocks === true ) {
 								html = this.htmlCustomize( this.config.htmlCode.markLeftColored, color, text );
 							}
@@ -3493,7 +3798,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Customize html code fragments
+	 * Customize html code fragments.
 	 * Replaces:
 	 *   {number}:    class/color/block/mark/id number
 	 *   {title}:     title attribute (popup)
@@ -3522,7 +3827,10 @@ var WikEdDiff = function () {
 			var end = 128;
 			var gapMark = ' [...] ';
 			if ( title.length > max ) {
-				title = title.substr( 0, max - gapMark.length - end ) + gapMark + title.substr( title.length - end );
+				title =
+					title.substr( 0, max - gapMark.length - end ) +
+					gapMark +
+					title.substr( title.length - end );
 			}
 			title = this.htmlEscape( title );
 			title = title.replace( /\t/g, '&nbsp;&nbsp;');
@@ -3534,7 +3842,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Replace html-sensitive characters in output text with character entities
+	 * Replace html-sensitive characters in output text with character entities.
 	 *
 	 * @param string html Html code to be escaped
 	 * @return string Escaped html code
@@ -3550,25 +3858,25 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Markup tabs, newlines, and spaces in diff fragment text
+	 * Markup tabs, newlines, and spaces in diff fragment text.
 	 *
-	 * @param bool highlight Highlight newlines and tabs in addition to spaces
+	 * @param bool highlight Highlight newlines and spaces in addition to tabs
 	 * @param string html Text code to be marked-up
 	 * @return string Marked-up text
 	 */
 	this.markupBlanks = function ( html, highlight ) {
 
-		html = html.replace( / /g, this.config.htmlCode.space);
 		if ( highlight === true ) {
+			html = html.replace( / /g, this.config.htmlCode.space);
 			html = html.replace( /\n/g, this.config.htmlCode.newline);
-			html = html.replace( /\t/g, this.config.htmlCode.tab);
 		}
+		html = html.replace( /\t/g, this.config.htmlCode.tab);
 		return html;
 	};
 
 
 	/**
-	 * Count real words in text
+	 * Count real words in text.
 	 *
 	 * @param string text Text for word counting
 	 * @return int Number of words in text
@@ -3580,8 +3888,8 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Test diff code for consistency with input versions
-	 * Prints results to debug console
+	 * Test diff code for consistency with input versions.
+	 * Prints results to debug console.
 	 *
 	 * @param[in] WikEdDiffText newText, oldText Text objects
 	 */
@@ -3591,8 +3899,10 @@ var WikEdDiff = function () {
 		this.getDiffHtml( 'new' );
 		var diff = this.html.replace( /<[^>]*>/g, '');
 		var text = this.htmlEscape( this.newText.text );
-		if ( diff != text ) {
-			console.log( 'Error: wikEdDiff unit test failure: diff not consistent with new text version!' );
+		if ( diff !== text ) {
+			console.log(
+				'Error: wikEdDiff unit test failure: diff not consistent with new text version!'
+			);
 			this.error = true;
 			console.log( 'new text:\n', text );
 			console.log( 'new diff:\n', diff );
@@ -3605,8 +3915,10 @@ var WikEdDiff = function () {
 		this.getDiffHtml( 'old' );
 		var diff = this.html.replace( /<[^>]*>/g, '');
 		var text = this.htmlEscape( this.oldText.text );
-		if ( diff != text ) {
-			console.log( 'Error: wikEdDiff unit test failure: diff not consistent with old text version!' );
+		if ( diff !== text ) {
+			console.log(
+				'Error: wikEdDiff unit test failure: diff not consistent with old text version!'
+			);
 			this.error = true;
 			console.log( 'old text:\n', text );
 			console.log( 'old diff:\n', diff );
@@ -3620,7 +3932,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Dump blocks object to browser console
+	 * Dump blocks object to browser console.
 	 *
 	 * @param string name Block name
 	 * @param[in] array blocks Blocks table object
@@ -3630,16 +3942,25 @@ var WikEdDiff = function () {
 		if ( blocks === undefined ) {
 			blocks = this.blocks;
 		}
-		var dump = '\ni \toldBl \tnewBl \toldNm \tnewNm \toldSt \tcount \tuniq \twords \tchars \ttype \tsect \tgroup \tfixed \tmoved \ttext\n';
-		for ( var i = 0; i < blocks.length; i ++ ) {
-			dump += i + ' \t' + blocks[i].oldBlock + ' \t' + blocks[i].newBlock + ' \t' + blocks[i].oldNumber + ' \t' + blocks[i].newNumber + ' \t' + blocks[i].oldStart + ' \t' + blocks[i].count + ' \t' + blocks[i].unique + ' \t' + blocks[i].words + ' \t' + blocks[i].chars + ' \t' + blocks[i].type + ' \t' + blocks[i].section + ' \t' + blocks[i].group + ' \t' + blocks[i].fixed + ' \t' + blocks[i].moved + ' \t' + this.debugShortenText( blocks[i].text ) + '\n';
+		var dump =
+			'\ni \toldBl \tnewBl \toldNm \tnewNm \toldSt \tcount \tuniq' +
+			'\twords \tchars \ttype \tsect \tgroup \tfixed \tmoved \ttext\n';
+		var blocksLength = blocks.length;
+		for ( var i = 0; i < blocksLength; i ++ ) {
+			dump +=
+				i + ' \t' + blocks[i].oldBlock + ' \t' + blocks[i].newBlock + ' \t' +
+				blocks[i].oldNumber + ' \t' + blocks[i].newNumber + ' \t' + blocks[i].oldStart + ' \t' +
+				blocks[i].count + ' \t' + blocks[i].unique + ' \t' + blocks[i].words + ' \t' +
+				blocks[i].chars + ' \t' + blocks[i].type + ' \t' + blocks[i].section + ' \t' +
+				blocks[i].group + ' \t' + blocks[i].fixed + ' \t' + blocks[i].moved + ' \t' +
+				this.debugShortenText( blocks[i].text ) + '\n';
 		}
 		console.log( name + ':\n' + dump );
 	};
 
 
 	/**
-	 * Dump groups object to browser console
+	 * Dump groups object to browser console.
 	 *
 	 * @param string name Group name
 	 * @param[in] array groups Groups table object
@@ -3649,16 +3970,23 @@ var WikEdDiff = function () {
 		if ( groups === undefined ) {
 			groups = this.groups;
 		}
-		var dump = '\ni \toldNm \tblSta \tblEnd \tuniq \tmaxWo \twords \tchars \tfixed \toldNm \tmFrom \tcolor\n';
+		var dump =
+			'\ni \toldNm \tblSta \tblEnd \tuniq \tmaxWo' +
+			'\twords \tchars \tfixed \toldNm \tmFrom \tcolor\n';
+		var groupsLength = groupsLength;
 		for ( var i = 0; i < groups.length; i ++ ) {
-			dump += i + ' \t' + groups[i].oldNumber + ' \t' + groups[i].blockStart + ' \t' + groups[i].blockEnd + ' \t' + groups[i].unique + ' \t' + groups[i].maxWords + ' \t' + groups[i].words + ' \t' + groups[i].chars + ' \t' + groups[i].fixed + ' \t' + groups[i].oldNumber + ' \t' + groups[i].movedFrom + ' \t' + groups[i].color + '\n';
+			dump +=
+				i + ' \t' + groups[i].oldNumber + ' \t' + groups[i].blockStart + ' \t' +
+				groups[i].blockEnd + ' \t' + groups[i].unique + ' \t' + groups[i].maxWords + ' \t' +
+				groups[i].words + ' \t' + groups[i].chars + ' \t' + groups[i].fixed + ' \t' +
+				groups[i].oldNumber + ' \t' + groups[i].movedFrom + ' \t' + groups[i].color + '\n';
 		}
 		console.log( name + ':\n' + dump );
 	};
 
 
 	/**
-	 * Dump fragments array to browser console
+	 * Dump fragments array to browser console.
 	 *
 	 * @param string name Fragments name
 	 * @param[in] array fragments Fragments array
@@ -3667,15 +3995,35 @@ var WikEdDiff = function () {
 
 		var fragments = this.fragments;
 		var dump = '\ni \ttype \tcolor \ttext\n';
-		for ( var i = 0; i < fragments.length; i ++ ) {
-			dump += i + ' \t"' + fragments[i].type + '" \t' + fragments[i].color + ' \t' + this.debugShortenText( fragments[i].text, 120, 40 ) + '\n';
+		var fragmentsLength = fragments.length;
+		for ( var i = 0; i < fragmentsLength; i ++ ) {
+			dump +=
+				i + ' \t"' + fragments[i].type + '" \t' + fragments[i].color + ' \t' +
+				this.debugShortenText( fragments[i].text, 120, 40 ) + '\n';
 		}
 		console.log( name + ':\n' + dump );
 	};
 
 
 	/**
-	 * Shorten text for dumping
+	 * Dump borders array to browser console.
+	 *
+	 * @param string name Arrays name
+	 * @param[in] array border Match border array
+	 */
+	this.debugBorders = function ( name, borders ) {
+
+		var dump = '\ni \t[ new \told ]\n';
+		var bordersLength = borders.length;
+		for ( var i = 0; i < bordersLength; i ++ ) {
+			dump += i + ' \t[ ' + borders[i][0] + ' \t' + borders[i][1] + ' ]\n';
+		}
+		console.log( name, dump );
+	};
+
+
+	/**
+	 * Shorten text for dumping.
 	 *
 	 * @param string text Text to be shortened
 	 * @param int max Max length of (shortened) text
@@ -3684,7 +4032,7 @@ var WikEdDiff = function () {
 	 */
 	this.debugShortenText = function ( text, max, end ) {
 
-		if ( typeof text != 'string' ) {
+		if ( typeof text !== 'string' ) {
 			text = text.toString();
 		}
 		text = text.replace( /\n/g, '\\n');
@@ -3704,7 +4052,7 @@ var WikEdDiff = function () {
 
 	/**
 	 * Start timer 'label', analogous to JavaScript console timer.
-	 * Usage: this.time('label');
+	 * Usage: this.time( 'label' );
 	 *
 	 * @param string label Timer label
 	 * @param[out] array timer
@@ -3717,13 +4065,13 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Stop timer 'label', analogous to JavaScript console timer
-	 * Logs time in milliseconds since start to browser console
-	 * Usage: this.timeEnd('label');
+	 * Stop timer 'label', analogous to JavaScript console timer.
+	 * Logs time in milliseconds since start to browser console.
+	 * Usage: this.timeEnd( 'label' );
 	 *
-	 * @param string label Timer label.
-	 * @param bool noLog Do not log result.
-	 * @return float Time in milliseconds, rounded to two decimal digits.
+	 * @param string label Timer label
+	 * @param bool noLog Do not log result
+	 * @return float Time in milliseconds, rounded to two decimal digits
 	 */
 	this.timeEnd = function ( label, noLog ) {
 
@@ -3742,7 +4090,7 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Log recursion timer results to browser console
+	 * Log recursion timer results to browser console.
 	 * Usage: this.timeRecursionEnd();
 	 *
 	 * @param string text Text label for output
@@ -3753,12 +4101,14 @@ var WikEdDiff = function () {
 		if ( this.recursionTimer.length > 1 ) {
 
 			// Subtract times spent in deeper recursions
-			for ( var i = 0; i < this.recursionTimer.length - 1; i ++ ) {
+			var timerEnd = this.recursionTimer.length - 1;
+			for ( var i = 0; i < timerEnd; i ++ ) {
 				this.recursionTimer[i] -= this.recursionTimer[i + 1];
 			}
 
 			// Log recursion times
-			for ( var i = 0; i < this.recursionTimer.length; i ++ ) {
+			var timerLength = this.recursionTimer.length;
+			for ( var i = 0; i < timerLength; i ++ ) {
 				console.log( text + ' recursion ' + i + ': ' + this.recursionTimer[i] + ' ms\n' );
 			}
 		}
@@ -3768,8 +4118,8 @@ var WikEdDiff = function () {
 
 
 	/**
-	 * Log variable values to debug console
-	 * Usage: this.debug('var', var);
+	 * Log variable values to debug console.
+	 * Usage: this.debug( 'var', var );
 	 *
 	 * @param string name Object identifier
 	 * @param mixed|undefined name Object to be logged
@@ -3787,7 +4137,7 @@ var WikEdDiff = function () {
 
 
 /**
- * Add script to document head
+ * Add script to document head.
  *
  * @param string code JavaScript code
  */
@@ -3809,7 +4159,7 @@ var WikEdDiff = function () {
 
 
 /**
- * Add stylesheet to document head, cross-browser >= IE6
+ * Add stylesheet to document head, cross-browser >= IE6.
  *
  * @param string css CSS code
  */
@@ -3837,7 +4187,7 @@ var WikEdDiff = function () {
 
 
 /**
- * Recursive deep copy from target over source for customization import
+ * Recursive deep copy from target over source for customization import.
  *
  * @param object source Source object
  * @param object target Target object
@@ -3863,7 +4213,7 @@ var WikEdDiff = function () {
 
 
 /**
- * Data and methods for single text version (old or new one)
+ * Data and methods for single text version (old or new one).
  *
  * @class WikEdDiffText
  */
@@ -3887,14 +4237,14 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 
 
 	/**
-	 * Constructor, initialize text object
+	 * Constructor, initialize text object.
 	 *
 	 * @param string text Text of version
 	 * @param WikEdDiff parent Parent, for configuration settings and debugging methods
 	 */
 	this.init = function () {
 
-		if ( typeof text != 'string' ) {
+		if ( typeof text !== 'string' ) {
 			text = text.toString();
 		}
 
@@ -3915,7 +4265,7 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 
 
 	/**
-	 * Parse and count words and chunks for identification of unique words
+	 * Parse and count words and chunks for identification of unique words.
 	 *
 	 * @param string regExp Regular expression for counting words
 	 * @param[in] string text Text of version
@@ -3938,7 +4288,7 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 
 
 	/**
-	 * Split text into paragraph, sentence, chunk, word, or character tokens
+	 * Split text into paragraph, sentence, chunk, word, or character tokens.
 	 *
 	 * @param string level Level of splitting: paragraph, sentence, chunk, word, or character
 	 * @param int|null token Index of token to be split, otherwise uses full text
@@ -3980,8 +4330,9 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 			split.push( text.substring( lastIndex ) );
 		}
 
-		// Cycle trough new tokens
-		for ( var i = 0; i < split.length; i ++ ) {
+		// Cycle through new tokens
+		var splitLength = split.length;
+		for ( var i = 0; i < splitLength; i ++ ) {
 
 			// Insert current item, link to previous
 			this.tokens[current] = {
@@ -4003,7 +4354,7 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 		}
 
 		// Connect last new item and existing next item
-		if ( ( number > 0 ) && ( token !== undefined ) ) {
+		if ( number > 0 && token !== undefined ) {
 			if ( prev !== null ) {
 				this.tokens[prev].next = next;
 			}
@@ -4023,10 +4374,10 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 
 			// First or last token has been split
 			else {
-				if ( token == this.first ) {
+				if ( token === this.first ) {
 					this.first = first;
 				}
-				if ( token == this.last ) {
+				if ( token === this.last ) {
 					this.last = prev;
 				}
 			}
@@ -4036,7 +4387,7 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 
 
 	/**
-	 * Split unique unmatched tokens into smaller tokens
+	 * Split unique unmatched tokens into smaller tokens.
 	 *
 	 * @param string level Level of splitting: sentence, chunk, or word
 	 * @param[in] array tokens Tokens list
@@ -4045,7 +4396,7 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 
 		// Cycle through tokens list
 		var i = this.first;
-		while ( ( i !== null ) && ( this.tokens[i] !== null ) ) {
+		while ( i !== null && this.tokens[i] !== null ) {
 
 			// Refine unique unmatched tokens into smaller tokens
 			if ( this.tokens[i].link === null ) {
@@ -4058,7 +4409,7 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 
 
 	/**
-	 * Enumerate text token list before detecting blocks
+	 * Enumerate text token list before detecting blocks.
 	 *
 	 * @param[out] array tokens Tokens list
 	 */
@@ -4067,7 +4418,7 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 		// Enumerate tokens list
 		var number = 0;
 		var i = this.first;
-		while ( ( i !== null ) && ( this.tokens[i] !== null ) ) {
+		while ( i !== null && this.tokens[i] !== null ) {
 			this.tokens[i].number = number;
 			number ++;
 			i = this.tokens[i].next;
@@ -4077,7 +4428,7 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 
 
 	/**
-	 * Dump tokens object to browser console
+	 * Dump tokens object to browser console.
 	 *
 	 * @param string name Text name
 	 * @param[in] int first, last First and last index of tokens list
@@ -4087,10 +4438,13 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 
 		var tokens = this.tokens;
 		var dump = 'first: ' + this.first + '\tlast: ' + this.last + '\n';
-		dump += '\ni \tlink \t( prev \tnext ) \tuniq \t#num \t"token"\n';
+		dump += '\ni \tlink \t(prev \tnext) \tuniq \t#num \t"token"\n';
 		var i = this.first;
-		while ( ( i !== null ) && ( tokens[i] !== null ) ) {
-			dump += i + ' \t' + tokens[i].link + ' \t( ' + tokens[i].prev + ' \t' + tokens[i].next + ' ) \t' + tokens[i].unique + ' \t#' + tokens[i].number + ' \t' + parent.debugShortenText( tokens[i].token ) + '\n';
+		while ( i !== null && tokens[i] !== null ) {
+			dump +=
+				i + ' \t' + tokens[i].link + ' \t(' + tokens[i].prev + ' \t' + tokens[i].next + ') \t' +
+				tokens[i].unique + ' \t#' + tokens[i].number + ' \t' +
+				parent.debugShortenText( tokens[i].token ) + '\n';
 			i = tokens[i].next;
 		}
 		console.log( name + ':\n' + dump );
