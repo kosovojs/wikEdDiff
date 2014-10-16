@@ -35,7 +35,7 @@
  * - Block move detection and highlighting
  * - Resolution down to characters level
  * - Unicode and multilingual support
- * - Stepwise split (paragraphs, sentences, words, characters)
+ * - Stepwise split (paragraphs, lines, sentences, words, characters)
  * - Recursive diff
  * - Optimized code for resolving unmatched sequences
  * - Minimization of length of moved blocks
@@ -4379,9 +4379,9 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 
 
 	/**
-	 * Split text into paragraph, sentence, chunk, word, or character tokens.
+	 * Split text into paragraph, line, sentence, chunk, word, or character tokens.
 	 *
-	 * @param string level Level of splitting: paragraph, sentence, chunk, word, or character
+	 * @param string level Level of splitting: paragraph, line, sentence, chunk, word, or character
 	 * @param int|null token Index of token to be split, otherwise uses full text
 	 * @param[in] string text Full text to be split
 	 * @param[out] array tokens Tokens list
@@ -4481,7 +4481,7 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 	/**
 	 * Split unique unmatched tokens into smaller tokens.
 	 *
-	 * @param string level Level of splitting: sentence, chunk, or word
+	 * @param string level Level of splitting: line, sentence, chunk, or word
 	 * @param[in] array tokens Tokens list
 	 */
 	this.splitRefine = function ( regExp ) {
