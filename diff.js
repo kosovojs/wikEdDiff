@@ -2,8 +2,8 @@
 
 // ==UserScript==
 // @name        wikEd diff
-// @version     1.2.1a
-// @date        October 14, 2014
+// @version     1.2.2
+// @date        October 16, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
 // @source      https://en.wikipedia.org/wiki/User:Cacycle/diff.js
@@ -467,29 +467,31 @@ var WikEdDiff = function () {
 
 			// Split into paragraphs, after double newlines
 			'paragraph': new RegExp(
-				'(.|\\n)*?((\\r\\n|\\n|\\r){2,}|[' +
+				'(\\r\\n|\\n|\\r){2,}|[' +
 				this.config.regExpNewParagraph +
-				'])+',
+				']',
 				'g'
 			),
 
-			// Split into sentences /[^ \n][^\n]*?[.!?;]+(?=[ \n]|$)|\r\n|\n|\r/
+			// Split into lines
+			'line': new RegExp(
+				'\\r\\n|\\n|\\r|[' +
+				this.config.regExpNewLinesAll +
+				']',
+				'g'
+			),
+
+			// Split into sentences /[^ ].*?[.!?:;]+(?= |$)/
 			'sentence': new RegExp(
 				'[^' +
 				this.config.regExpBlanks +
-				this.config.regExpNewLinesAll +
-				'][^' +
-				this.config.regExpNewLinesAll +
-				']*?[.!?;' +
+				'].*?[.!?:;' +
 				this.config.regExpFullStops +
 				this.config.regExpExclamationMarks +
 				this.config.regExpQuestionMarks +
 				']+(?=[' +
 				this.config.regExpBlanks +
-				this.config.regExpNewLinesAll +
-				']|$)|[' +
-				this.config.regExpNewLines +
-				']|\\r\\n|\\n|\\r',
+				']|$)',
 				'g'
 			),
 
@@ -506,12 +508,13 @@ var WikEdDiff = function () {
 			),
 
 			// Split into words, multi-char markup, and chars
+			// regExpLetters speed-up: \\w+
 			'word': new RegExp(
-				'[' +
+				'(\\w+|[_' +
 				this.config.regExpLetters +
-				']+([\'’_]?[' +
+				'])+([\'’][_' +
 				this.config.regExpLetters +
-				']+)*|\\[\\[|\\]\\]|\\{\\{|\\}\\}|&\\w+;|\'\'\'|\'\'|==+|\\{\\||\\|\\}|\\|-|.',
+				']*)*|\\[\\[|\\]\\]|\\{\\{|\\}\\}|&\\w+;|\'\'\'|\'\'|==+|\\{\\||\\|\\}|\\|-|.',
 				'g'
 			),
 
@@ -543,11 +546,11 @@ var WikEdDiff = function () {
 
 		// RegExps for counting words
 		'countWords': new RegExp(
-			'[' +
+			'(\\w+|[_' +
 			this.config.regExpLetters +
-			']+([\'’_]?[' +
+			'])+([\'’][_' +
 			this.config.regExpLetters +
-			']+ )*',
+			']*)*',
 			'g'
 		),
 		'countChunks': new RegExp(
@@ -992,20 +995,45 @@ var WikEdDiff = function () {
 		}
 
 		// Split new and old text into paragraps
+		if ( this.config.timer === true ) {
+			this.time( 'paragraph split' );
+		}
 		this.newText.splitText( 'paragraph' );
 		this.oldText.splitText( 'paragraph' );
+		if ( this.config.timer === true ) {
+			this.timeEnd( 'paragraph split' );
+		}
 
 		// Calculate diff
-		this.calculateDiff( 'paragraph' );
+		this.calculateDiff( 'line' );
 
-		// Refine different paragraphs into sentences
+		// Refine different paragraphs into lines
+		if ( this.config.timer === true ) {
+			this.time( 'line split' );
+		}
+		this.newText.splitRefine( 'line' );
+		this.oldText.splitRefine( 'line' );
+		if ( this.config.timer === true ) {
+			this.timeEnd( 'line split' );
+		}
+
+		// Calculate refined diff
+		this.calculateDiff( 'line' );
+
+		// Refine different lines into sentences
+		if ( this.config.timer === true ) {
+			this.time( 'sentence split' );
+		}
 		this.newText.splitRefine( 'sentence' );
 		this.oldText.splitRefine( 'sentence' );
+		if ( this.config.timer === true ) {
+			this.timeEnd( 'sentence split' );
+		}
 
 		// Calculate refined diff
 		this.calculateDiff( 'sentence' );
 
-		// Refine different paragraphs into chunks
+		// Refine different sentences into chunks
 		if ( this.config.timer === true ) {
 			this.time( 'chunk split' );
 		}
@@ -1018,7 +1046,7 @@ var WikEdDiff = function () {
 		// Calculate refined diff
 		this.calculateDiff( 'chunk' );
 
-		// Refine different sentences into words
+		// Refine different chunks into words
 		if ( this.config.timer === true ) {
 			this.time( 'word split' );
 		}
@@ -1067,10 +1095,12 @@ var WikEdDiff = function () {
 			}
 		}
 
-		// free memory
+		// Free memory
 		this.symbols = undefined;
 		this.bordersDown = undefined;
 		this.bordersUp = undefined;
+		this.newText.words = undefined;
+		this.oldText.words = undefined;
 
 		// Enumerate token lists
 		this.newText.enumerateTokens();
@@ -1085,14 +1115,14 @@ var WikEdDiff = function () {
 			this.timeEnd( 'blocks' );
 		}
 
-		// free memory
+		// Free memory
 		this.newText.tokens = undefined;
 		this.oldText.tokens = undefined;
 
 		// Assemble blocks into fragment table
 		this.getDiffFragments();
 
-		// free memory
+		// Free memory
 		this.blocks = undefined;
 		this.groups = undefined;
 		this.sections = undefined;
@@ -1183,7 +1213,7 @@ var WikEdDiff = function () {
 		var gap = null;
 		var i = this.newText.first;
 		var j = this.oldText.first;
-		while ( i !== null && this.newText.tokens[i] !== null ) {
+		while ( i !== null ) {
 
 			// Get token links
 			var newLink = this.newText.tokens[i].link;
@@ -1338,7 +1368,7 @@ var WikEdDiff = function () {
 								// Same text at start or end shorter than different text
 								if ( left < shorterToken.length / 2 && (right < shorterToken.length / 2) ) {
 
-									// Do not split into chars this gap
+									// Do not split into chars in this gap
 									charSplit = false;
 									break;
 								}
@@ -1435,10 +1465,13 @@ var WikEdDiff = function () {
 	 */
 	this.slideGaps = function ( text, textLinked ) {
 
+		var regExpSlideBorder = this.config.regExp.slideBorder;
+		var regExpSlideStop = this.config.regExp.slideStop;
+
 		// Cycle through tokens list
 		var i = text.first;
 		var gapStart = null;
-		while ( i !== null && text.tokens[i] !== null ) {
+		while ( i !== null ) {
 
 			// Remember gap start
 			if ( gapStart === null && text.tokens[i].link === null ) {
@@ -1474,7 +1507,7 @@ var WikEdDiff = function () {
 				// Test slide up, remember last line break or word border
 				var front = text.tokens[gapFront].prev;
 				var back = gapBack;
-				var gapFrontBlankTest = this.config.regExp.slideBorder.test( text.tokens[gapFront].token );
+				var gapFrontBlankTest = regExpSlideBorder.test( text.tokens[gapFront].token );
 				var frontStop = front;
 				if ( text.tokens[back].link === null ) {
 					while (
@@ -1483,24 +1516,22 @@ var WikEdDiff = function () {
 						text.tokens[front].link !== null &&
 						text.tokens[front].token === text.tokens[back].token
 					) {
-						front = text.tokens[front].prev;
-						back = text.tokens[back].prev;
 						if ( front !== null ) {
 
 							// Stop at line break
-							if ( this.config.regExp.slideStop.test( text.tokens[front].token ) === true ) {
+							if ( regExpSlideStop.test( text.tokens[front].token ) === true ) {
 								frontStop = front;
 								break;
 							}
 
 							// Stop at first word border (blank/word or word/blank)
 							if (
-								this.config.regExp.slideBorder.test( text.tokens[front].token ) !==
-								gapFrontBlankTest
-							) {
+								regExpSlideBorder.test( text.tokens[front].token ) !== gapFrontBlankTest ) {
 								frontStop = front;
 							}
 						}
+						front = text.tokens[front].prev;
+						back = text.tokens[back].prev;
 					}
 				}
 
@@ -1544,7 +1575,7 @@ var WikEdDiff = function () {
 	 *   Recursively diff still unresolved regions upwards with empty symbol table
 	 *
 	 * @param array symbols Symbol table object
-	 * @param string level Split level: 'paragraph', 'sentence', 'chunk', 'word', or 'character'
+	 * @param string level Split level: 'paragraph', 'line', 'sentence', 'chunk', 'word', 'character'
 	 *
 	 * Optionally for recursive or repeated calls:
 	 * @param bool repeating Currently repeating with empty symbol table
@@ -1611,20 +1642,19 @@ var WikEdDiff = function () {
 
 		// Cycle through new text tokens list
 		var i = newStart;
-		while ( i !== null && this.newText.tokens[i] !== null ) {
+		while ( i !== null ) {
 			if ( this.newText.tokens[i].link === null ) {
 
 				// Add new entry to symbol table
 				var token = this.newText.tokens[i].token;
 				if ( Object.prototype.hasOwnProperty.call( symbols.hashTable, token ) === false ) {
-					var current = symbols.token.length;
-					symbols.hashTable[token] = current;
-					symbols.token[current] = {
+					symbols.hashTable[token] = symbols.token.length;
+					symbols.token.push( {
 						newCount: 1,
 						oldCount: 0,
 						newToken: i,
 						oldToken: null
-					};
+					} );
 				}
 
 				// Or update existing entry
@@ -1656,20 +1686,19 @@ var WikEdDiff = function () {
 
 		// Cycle through old text tokens list
 		var j = oldStart;
-		while ( j !== null && this.oldText.tokens[j] !== null ) {
+		while ( j !== null ) {
 			if ( this.oldText.tokens[j].link === null ) {
 
 				// Add new entry to symbol table
 				var token = this.oldText.tokens[j].token;
 				if ( Object.prototype.hasOwnProperty.call( symbols.hashTable, token ) === false ) {
-					var current = symbols.token.length;
-					symbols.hashTable[token] = current;
-					symbols.token[current] = {
+					symbols.hashTable[token] = symbols.token.length;
+					symbols.token.push( {
 						newCount: 0,
 						oldCount: 1,
 						newToken: null,
 						oldToken: j
-					};
+					} );
 				}
 
 				// Or update existing entry
@@ -1710,18 +1739,20 @@ var WikEdDiff = function () {
 			if ( symbols.token[i].newCount === 1 && symbols.token[i].oldCount === 1 ) {
 				var newToken = symbols.token[i].newToken;
 				var oldToken = symbols.token[i].oldToken;
+				var newTokenObj = this.newText.tokens[newToken];
+				var oldTokenObj = this.oldText.tokens[oldToken];
 
 				// Connect from new to old and from old to new
-				if ( this.newText.tokens[newToken].link === null ) {
+				if ( newTokenObj.link === null ) {
 
 					// Do not use spaces as unique markers
 					if (
-						this.config.regExp.blankOnlyToken.test( this.newText.tokens[newToken].token ) === true
+						this.config.regExp.blankOnlyToken.test( newTokenObj.token ) === true
 					) {
 
-						// Link new an old tokens
-						this.newText.tokens[newToken].link = oldToken;
-						this.oldText.tokens[oldToken].link = newToken;
+						// Link new and old tokens
+						newTokenObj.link = oldToken;
+						oldTokenObj.link = newToken;
 						symbols.linked = true;
 
 						// save linked region borders
@@ -1735,7 +1766,7 @@ var WikEdDiff = function () {
 								unique = true;
 							}
 							else {
-								var token = this.newText.tokens[newToken].token;
+								var token = newTokenObj.token;
 								var words =
 									( token.match( this.config.regExp.countWords ) || [] ).length +
 									( token.match( this.config.regExp.countChunks ) || [] ).length;
@@ -1762,8 +1793,8 @@ var WikEdDiff = function () {
 
 							// Set unique
 							if ( unique === true ) {
-								this.newText.tokens[newToken].unique = true;
-								this.oldText.tokens[oldToken].unique = true;
+								newTokenObj.unique = true;
+								oldTokenObj.unique = true;
 							}
 						}
 					}
@@ -2064,19 +2095,13 @@ var WikEdDiff = function () {
 		this.getGroups();
 
 		// Set longest sequence of increasing groups in sections as fixed (not moved)
-		if ( this.config.timer === true ) {
-			this.time( 'setFixed' );
-		}
 		this.setFixed();
-		if ( this.config.timer === true ) {
-			this.time( 'setFixed' );
-		}
 
 		// Convert groups to insertions/deletions if maximum block length is too short
 		var unlinkCount = 0;
 		if ( this.config.unlinkBlocks === true && this.config.blockMinLength > 0 ) {
 			if ( this.config.timer === true ) {
-				this.time( 'unlink' );
+				this.time( 'total unlinking' );
 			}
 
 			// Repeat as long as unlinking is possible
@@ -2100,7 +2125,7 @@ var WikEdDiff = function () {
 				}
 			}
 			if ( this.config.timer === true ) {
-				this.timeEnd( 'unlink' );
+				this.timeEnd( 'total unlinking' );
 			}
 		}
 
@@ -2139,6 +2164,10 @@ var WikEdDiff = function () {
 	 */
 	this.getSameBlocks = function () {
 
+		if ( this.config.timer === true ) {
+			this.time( 'getSameBlocks' );
+		}
+
 		var blocks = this.blocks;
 
 		// Clear blocks array
@@ -2165,12 +2194,11 @@ var WikEdDiff = function () {
 				var unique = false;
 				var text = '';
 				while ( i !== null && j !== null && this.oldText.tokens[j].link === i ) {
-					var token = this.oldText.tokens[j].token;
+					text += this.oldText.tokens[j].token;
 					count ++;
 					if ( this.newText.tokens[i].unique === true ) {
 						unique = true;
 					}
-					text += token;
 					i = this.newText.tokens[i].next;
 					j = this.oldText.tokens[j].next;
 				}
@@ -2206,6 +2234,10 @@ var WikEdDiff = function () {
 		for ( var block = 0; block < blocksLength; block ++ ) {
 			blocks[block].newBlock = block;
 		}
+
+		if ( this.config.timer === true ) {
+			this.timeEnd( 'getSameBlocks' );
+		}
 		return;
 	};
 
@@ -2218,6 +2250,10 @@ var WikEdDiff = function () {
 	 * @param[in/out] array blocks Blocks table object, section property
 	 */
 	this.getSections = function () {
+
+		if ( this.config.timer === true ) {
+			this.time( 'getSections' );
+		}
 
 		var blocks = this.blocks;
 		var sections = this.sections;
@@ -2264,6 +2300,9 @@ var WikEdDiff = function () {
 				block = sectionEnd;
 			}
 		}
+		if ( this.config.timer === true ) {
+			this.timeEnd( 'getSections' );
+		}
 		return;
 	};
 
@@ -2275,6 +2314,10 @@ var WikEdDiff = function () {
 	 * @param[in/out] array blocks Blocks table object, group property
 	 */
 	this.getGroups = function () {
+
+		if ( this.config.timer === true ) {
+			this.time( 'getGroups' );
+		}
 
 		var blocks = this.blocks;
 		var groups = this.groups;
@@ -2347,6 +2390,9 @@ var WikEdDiff = function () {
 				block = groupEnd;
 			}
 		}
+		if ( this.config.timer === true ) {
+			this.timeEnd( 'getGroups' );
+		}
 		return;
 	};
 
@@ -2359,6 +2405,10 @@ var WikEdDiff = function () {
 	 * @param[in/out] array blocks Blocks table object, fixed property
 	 */
 	this.setFixed = function () {
+
+		if ( this.config.timer === true ) {
+			this.time( 'setFixed' );
+		}
 
 		var blocks = this.blocks;
 		var groups = this.groups;
@@ -2398,6 +2448,9 @@ var WikEdDiff = function () {
 					blocks[block].fixed = true;
 				}
 			}
+		}
+		if ( this.config.timer === true ) {
+			this.timeEnd( 'setFixed' );
 		}
 		return;
 	};
@@ -2458,12 +2511,107 @@ var WikEdDiff = function () {
 
 
 	/**
+	 * Convert matching '=' blocks in groups into insertion/deletion ('+'/'-') pairs
+	 * if too short and too common.
+	 * Prevents fragmentated diffs for very different versions.
+	 *
+	 * @param[in] array blocks Blocks table object
+	 * @param[in/out] WikEdDiffText newText, oldText Text object, linked property
+	 * @param[in/out] array groups Groups table object
+	 * @return bool True if text tokens were unlinked
+	 */
+	this.unlinkBlocks = function () {
+
+		var blocks = this.blocks;
+		var groups = this.groups;
+
+		// Cycle through groups
+		var unlinked = false;
+		var groupsLength = groups.length;
+		for ( var group = 0; group < groupsLength; group ++ ) {
+			var blockStart = groups[group].blockStart;
+			var blockEnd = groups[group].blockEnd;
+
+			// Unlink whole group if no block is at least blockMinLength words long and unique
+			if ( groups[group].maxWords < this.config.blockMinLength && groups[group].unique === false ) {
+				for ( var block = blockStart; block <= blockEnd; block ++ ) {
+					if ( blocks[block].type === '=' ) {
+						this.unlinkSingleBlock( blocks[block] );
+						unlinked = true;
+					}
+				}
+			}
+
+			// Otherwise unlink block flanks
+			else {
+
+				// Unlink blocks from start
+				for ( var block = blockStart; block <= blockEnd; block ++ ) {
+					if ( blocks[block].type === '=' ) {
+
+						// Stop unlinking if more than one word or a unique word
+						if ( blocks[block].words > 1 || blocks[block].unique === true ) {
+							break;
+						}
+						this.unlinkSingleBlock( blocks[block] );
+						unlinked = true;
+						blockStart = block;
+					}
+				}
+
+				// Unlink blocks from end
+				for ( var block = blockEnd; block > blockStart; block -- ) {
+					if ( blocks[block].type === '=' ) {
+
+						// Stop unlinking if more than one word or a unique word
+						if (
+							blocks[block].words > 1 ||
+							( blocks[block].words === 1 && blocks[block].unique === true )
+						) {
+							break;
+						}
+						this.unlinkSingleBlock( blocks[block] );
+						unlinked = true;
+					}
+				}
+			}
+		}
+		return unlinked;
+	};
+
+
+	/**
+	 * Unlink text tokens of single block, convert them into into insertion/deletion ('+'/'-') pairs.
+	 *
+	 * @param[in] array blocks Blocks table object
+	 * @param[out] WikEdDiffText newText, oldText Text objects, link property
+	 */
+	this.unlinkSingleBlock = function ( block ) {
+
+		// Cycle through old text
+		var j = block.oldStart;
+		for ( var count = 0; count < block.count; count ++ ) {
+
+			// Unlink tokens
+			this.newText.tokens[ this.oldText.tokens[j].link ].link = null;
+			this.oldText.tokens[j].link = null;
+			j = this.oldText.tokens[j].next;
+		}
+		return;
+	};
+
+
+	/**
 	 * Collect deletion ('-') blocks from old text.
 	 *
 	 * @param[in] WikEdDiffText oldText Old Text object
 	 * @param[out] array blocks Blocks table object
 	 */
 	this.getDelBlocks = function () {
+
+		if ( this.config.timer === true ) {
+			this.time( 'getDelBlocks' );
+		}
 
 		var blocks = this.blocks;
 
@@ -2512,6 +2660,9 @@ var WikEdDiff = function () {
 				}
 			}
 		}
+		if ( this.config.timer === true ) {
+			this.timeEnd( 'getDelBlocks' );
+		}
 		return;
 	};
 
@@ -2532,6 +2683,10 @@ var WikEdDiff = function () {
 	 *
 	 */
 	this.positionDelBlocks = function () {
+
+		if ( this.config.timer === true ) {
+			this.time( 'positionDelBlocks' );
+		}
 
 		var blocks = this.blocks;
 		var groups = this.groups;
@@ -2627,95 +2782,8 @@ var WikEdDiff = function () {
 		// Sort '-' blocks in and update groups
 		this.sortBlocks();
 
-		return;
-	};
-
-
-	/**
-	 * Convert matching '=' blocks in groups into insertion/deletion ('+'/'-') pairs
-	 * if too short and too common.
-	 * Prevents fragmentated diffs for very different versions.
-	 *
-	 * @param[in] array blocks Blocks table object
-	 * @param[in/out] WikEdDiffText newText, oldText Text object, linked property
-	 * @param[in/out] array groups Groups table object
-	 * @return bool True if text tokens were unlinked
-	 */
-	this.unlinkBlocks = function () {
-
-		var blocks = this.blocks;
-		var groups = this.groups;
-
-		// Cycle through groups
-		var unlinked = false;
-		var groupsLength = groups.length;
-		for ( var group = 0; group < groupsLength; group ++ ) {
-			var blockStart = groups[group].blockStart;
-			var blockEnd = groups[group].blockEnd;
-			// Unlink whole group if no block is at least blockMinLength words long and unique
-			if ( groups[group].maxWords < this.config.blockMinLength && groups[group].unique === false ) {
-				for ( var block = blockStart; block <= blockEnd; block ++ ) {
-					if ( blocks[block].type === '=' ) {
-						this.unlinkSingleBlock( blocks[block] );
-						unlinked = true;
-					}
-				}
-			}
-
-			// Otherwise unlink block flanks
-			else {
-
-				// Unlink blocks from start
-				for ( var block = blockStart; block <= blockEnd; block ++ ) {
-					if ( blocks[block].type === '=' ) {
-
-						// Stop unlinking if more than one word or a unique word
-						if ( blocks[block].words > 1 || blocks[block].unique === true ) {
-							break;
-						}
-						this.unlinkSingleBlock( blocks[block] );
-						unlinked = true;
-						blockStart = block;
-					}
-				}
-
-				// Unlink blocks from end
-				for ( var block = blockEnd; block > blockStart; block -- ) {
-					if ( blocks[block].type === '=' ) {
-
-						// Stop unlinking if more than one word or a unique word
-						if (
-							blocks[block].words > 1 ||
-							( blocks[block].words === 1 && blocks[block].unique === true )
-						) {
-							break;
-						}
-						this.unlinkSingleBlock( blocks[block] );
-						unlinked = true;
-					}
-				}
-			}
-		}
-		return unlinked;
-	};
-
-
-	/**
-	 * Unlink text tokens of single block, convert them into into insertion/deletion ('+'/'-') pairs.
-	 *
-	 * @param[in] array blocks Blocks table object
-	 * @param[out] WikEdDiffText newText, oldText Text objects, link property
-	 */
-	this.unlinkSingleBlock = function ( block ) {
-
-		// Cycle through old text
-		var j = block.oldStart;
-		for ( var count = 0; count < block.count; count ++ ) {
-
-			// Unlink tokens
-			this.newText.tokens[ this.oldText.tokens[j].link ].link = null;
-			this.oldText.tokens[j].link = null;
-			j = this.oldText.tokens[j].next;
+		if ( this.config.timer === true ) {
+			this.timeEnd( 'positionDelBlocks' );
 		}
 		return;
 	};
@@ -2728,6 +2796,10 @@ var WikEdDiff = function () {
 	 * @param[out] array blocks Blocks table object
 	 */
 	this.getInsBlocks = function () {
+
+		if ( this.config.timer === true ) {
+			this.time( 'getInsBlocks' );
+		}
 
 		var blocks = this.blocks;
 
@@ -2775,6 +2847,9 @@ var WikEdDiff = function () {
 		// Sort '+' blocks in and update groups
 		this.sortBlocks();
 
+		if ( this.config.timer === true ) {
+			this.timeEnd( 'getInsBlocks' );
+		}
 		return;
 	};
 
@@ -2825,6 +2900,10 @@ var WikEdDiff = function () {
 	 */
 	this.setInsGroups = function () {
 
+		if ( this.config.timer === true ) {
+			this.time( 'setInsGroups' );
+		}
+
 		var blocks = this.blocks;
 		var groups = this.groups;
 
@@ -2865,6 +2944,9 @@ var WikEdDiff = function () {
 				} );
 			}
 		}
+		if ( this.config.timer === true ) {
+			this.timeEnd( 'setInsGroups' );
+		}
 		return;
 	};
 
@@ -2891,6 +2973,10 @@ var WikEdDiff = function () {
 	 * @param[in/out] array blocks Blocks table object
 	 */
 	this.insertMarks = function () {
+
+		if ( this.config.timer === true ) {
+			this.time( 'insertMarks' );
+		}
 
 		var blocks = this.blocks;
 		var groups = this.groups;
@@ -3024,6 +3110,9 @@ var WikEdDiff = function () {
 		// Sort '|' blocks in and update groups
 		this.sortBlocks();
 
+		if ( this.config.timer === true ) {
+			this.timeEnd( 'insertMarks' );
+		}
 		return;
 	};
 
@@ -4054,7 +4143,7 @@ var WikEdDiff = function () {
 	 * Usage: this.time( 'label' );
 	 *
 	 * @param string label Timer label
-	 * @param[out] array timer
+	 * @param[out] array timer Current time in milliseconds (float)
 	 */
 	this.time = function ( label ) {
 
@@ -4070,7 +4159,7 @@ var WikEdDiff = function () {
 	 *
 	 * @param string label Timer label
 	 * @param bool noLog Do not log result
-	 * @return float Time in milliseconds, rounded to two decimal digits
+	 * @return float Time in milliseconds
 	 */
 	this.timeEnd = function ( label, noLog ) {
 
@@ -4081,7 +4170,7 @@ var WikEdDiff = function () {
 			diff = stop - start;
 			this.timer[label] = undefined;
 			if ( noLog !== true ) {
-				console.log( label + ': ' + diff + ' ms' );
+				console.log( label + ': ' + diff.toFixed( 2 ) + ' ms' );
 			}
 		}
 		return diff;
@@ -4108,7 +4197,7 @@ var WikEdDiff = function () {
 			// Log recursion times
 			var timerLength = this.recursionTimer.length;
 			for ( var i = 0; i < timerLength; i ++ ) {
-				console.log( text + ' recursion ' + i + ': ' + this.recursionTimer[i] + ' ms\n' );
+				console.log( text + ' recursion ' + i + ': ' + this.recursionTimer[i].toFixed( 2 ) + ' ms' );
 			}
 		}
 		this.recursionTimer = [];
@@ -4272,14 +4361,17 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 	 */
 	this.wordParse = function ( regExp ) {
 
-		var regExpMatch;
-		while ( ( regExpMatch = regExp.exec( this.text ) ) !== null ) {
-			var word = regExpMatch[0];
-			if ( this.words[word] === undefined ) {
-				this.words[word] = 1;
-			}
-			else {
-				this.words[word] ++;
+		var words = this.text.match( regExp );
+		if ( words !== null ) {
+			var wordsLength = words.length;
+			for (var i = 0; i < wordsLength; i ++) {
+				var wordCounter = this.words[ words[i] ];
+				if ( wordCounter === undefined ) {
+					wordCounter = 1;
+				}
+				else {
+					wordCounter ++;
+				}
 			}
 		}
 		return;
@@ -4318,12 +4410,13 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 		var split = [];
 		var regExpMatch;
 		var lastIndex = 0;
-		while ( ( regExpMatch = this.parent.config.regExp.split[level].exec( text ) ) !== null ) {
+		var regExp = this.parent.config.regExp.split[level];
+		while ( ( regExpMatch = regExp.exec( text ) ) !== null ) {
 			if ( regExpMatch.index > lastIndex ) {
 				split.push( text.substring( lastIndex, regExpMatch.index ) );
 			}
 			split.push( regExpMatch[0] );
-			lastIndex = this.parent.config.regExp.split[level].lastIndex;
+			lastIndex = regExp.lastIndex;
 		}
 		if ( lastIndex < text.length ) {
 			split.push( text.substring( lastIndex ) );
@@ -4334,14 +4427,14 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 		for ( var i = 0; i < splitLength; i ++ ) {
 
 			// Insert current item, link to previous
-			this.tokens[current] = {
+			this.tokens.push( {
 				token:   split[i],
 				prev:    prev,
 				next:    null,
 				link:    null,
 				number:  null,
 				unique:  false
-			};
+			} );
 			number ++;
 
 			// Link previous item to current
@@ -4395,7 +4488,7 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 
 		// Cycle through tokens list
 		var i = this.first;
-		while ( i !== null && this.tokens[i] !== null ) {
+		while ( i !== null ) {
 
 			// Refine unique unmatched tokens into smaller tokens
 			if ( this.tokens[i].link === null ) {
@@ -4417,7 +4510,7 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 		// Enumerate tokens list
 		var number = 0;
 		var i = this.first;
-		while ( i !== null && this.tokens[i] !== null ) {
+		while ( i !== null ) {
 			this.tokens[i].number = number;
 			number ++;
 			i = this.tokens[i].next;
@@ -4439,7 +4532,7 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 		var dump = 'first: ' + this.first + '\tlast: ' + this.last + '\n';
 		dump += '\ni \tlink \t(prev \tnext) \tuniq \t#num \t"token"\n';
 		var i = this.first;
-		while ( i !== null && tokens[i] !== null ) {
+		while ( i !== null ) {
 			dump +=
 				i + ' \t' + tokens[i].link + ' \t(' + tokens[i].prev + ' \t' + tokens[i].next + ') \t' +
 				tokens[i].unique + ' \t#' + tokens[i].number + ' \t' +
