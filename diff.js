@@ -2,8 +2,8 @@
 
 // ==UserScript==
 // @name        wikEd diff
-// @version     1.2.2
-// @date        October 16, 2014
+// @version     1.2.3
+// @date        October 21, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
 // @source      https://en.wikipedia.org/wiki/User:Cacycle/diff.js
@@ -3610,12 +3610,15 @@ var WikEdDiff = function () {
 
 			// Remove split element
 			fragments.splice( fragment, 1 );
+			fragmentsLength --;
 
 			// Add left text to fragments list
 			if ( rangeLeft !== null ) {
 				fragments.splice( fragment ++, 0, { text: textLeft, type: '=', color: null } );
+				fragmentsLength ++;
 				if ( omittedLeft !== null ) {
 					fragments.splice( fragment ++, 0,	{ text: '', type: omittedLeft, color: null } );
+					fragmentsLength ++;
 				}
 			}
 
@@ -3624,14 +3627,17 @@ var WikEdDiff = function () {
 				fragments.splice( fragment ++, 0, { text: '', type: ']', color: null } );
 				fragments.splice( fragment ++, 0, { text: '', type: ',', color: null } );
 				fragments.splice( fragment ++, 0, { text: '', type: '[', color: null } );
+				fragmentsLength += 3;
 			}
 
 			// Add right text to fragments list
 			if ( rangeRight !== null ) {
 				if ( omittedRight !== null ) {
 					fragments.splice( fragment ++, 0, { text: '', type: omittedRight, color: null } );
+					fragmentsLength ++;
 				}
 				fragments.splice( fragment ++, 0, { text: textRight, type: '=', color: null } );
+				fragmentsLength ++;
 			}
 		}
 
