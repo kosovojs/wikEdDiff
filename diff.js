@@ -2,8 +2,8 @@
 
 // ==UserScript==
 // @name        wikEd diff
-// @version     1.2.3
-// @date        October 21, 2014
+// @version     1.2.4
+// @date        October 23, 2014
 // @description improved word-based diff library with block move detection
 // @homepage    https://en.wikipedia.org/wiki/User:Cacycle/diff
 // @source      https://en.wikipedia.org/wiki/User:Cacycle/diff.js
@@ -69,8 +69,9 @@
  *      .msg                 output messages
  *   .newText              new text
  *   .oldText              old text
+ *   .maxWords             word count of longest linked block
  *   .html                 diff html
- *   .error                  flag: result has not passed unit tests
+ *   .error                flag: result has not passed unit tests
  *   .bordersDown[]        linked region borders downwards, [new index, old index]
  *   .bordersUp[]          linked region borders upwards, [new index, old index]
  *   .symbols:             symbols table for whole text at all refinement levels
@@ -108,7 +109,7 @@
  *     .blockStart           first block index
  *     .blockEnd             last block index
  *     .unique               contains unique linked token
- *     .maxWords             word count of longest block
+ *     .maxWords             word count of longest linked block
  *     .words                word count
  *     .chars                char count
  *     .fixed                not moved from original position
@@ -852,6 +853,9 @@ var WikEdDiff = function () {
 
 	/** @var array blocks Block data (consecutive text tokens) in new text order */
 	this.blocks = [];
+
+	/** @var int maxWords Maximal detected word count of all linked blocks */
+	this.maxWords = 0;
 
 	/** @var array groups Section blocks that are consecutive in old text order */
 	this.groups = [];
@@ -1610,7 +1614,7 @@ var WikEdDiff = function () {
 			this.time( level + recursionLevel );
 		}
 
-		// get object symbols table and linked region borders
+		// Get object symbols table and linked region borders
 		var symbols;
 		var bordersDown;
 		var bordersUp;
@@ -1620,7 +1624,7 @@ var WikEdDiff = function () {
 			bordersUp = this.bordersUp;
 		}
 
-		// create empty local symbols table and linked region borders arrays
+		// Create empty local symbols table and linked region borders arrays
 		else {
 			symbols = {
 				token: [],
@@ -1632,7 +1636,7 @@ var WikEdDiff = function () {
 		}
 
 
-		// updated versions of linked region borders
+		// Updated versions of linked region borders
 		var bordersUpNext = [];
 		var bordersDownNext = [];
 
@@ -1671,7 +1675,7 @@ var WikEdDiff = function () {
 				break;
 			}
 
-			// get next token
+			// Get next token
 			if ( up === false ) {
 				i = this.newText.tokens[i].next;
 			}
@@ -1718,7 +1722,7 @@ var WikEdDiff = function () {
 				break;
 			}
 
-			// get next token
+			// Get next token
 			if ( up === false ) {
 				j = this.oldText.tokens[j].next;
 			}
@@ -1755,7 +1759,7 @@ var WikEdDiff = function () {
 						oldTokenObj.link = newToken;
 						symbols.linked = true;
 
-						// save linked region borders
+						// Save linked region borders
 						bordersDown.push( [newToken, oldToken] );
 						bordersUp.push( [newToken, oldToken] );
 
@@ -1768,21 +1772,25 @@ var WikEdDiff = function () {
 							else {
 								var token = newTokenObj.token;
 								var words =
-									( token.match( this.config.regExp.countWords ) || [] ).length +
-									( token.match( this.config.regExp.countChunks ) || [] ).length;
+									( token.match( this.config.regExp.countWords ) || [] ).concat(
+										( token.match( this.config.regExp.countChunks ) || [] )
+									);
 
 								// Unique if longer than min block length
-								if ( words >= this.config.blockMinLength ) {
+								var wordsLength = words.length;
+								if ( wordsLength >= this.config.blockMinLength ) {
 									unique = true;
 								}
 
 								// Unique if it contains at least one unique word
 								else {
-									var wordsLength = words.length;
-									for ( var word = 0; word < wordsLength; word ++ ) {
+									for ( var i = 0;i < wordsLength; i ++ ) {
+										var word = words[i];
 										if (
-											this.oldText.words[ words[word] ] === 1 &&
-											this.newText.words[ words[word] ] === 1
+											this.oldText.words[word] === 1 &&
+											this.newText.words[word] === 1 &&
+											Object.prototype.hasOwnProperty.call( this.oldText.words, word ) === true &&
+											Object.prototype.hasOwnProperty.call( this.newText.words, word ) === true
 										) {
 											unique = true;
 											break;
@@ -1954,13 +1962,13 @@ var WikEdDiff = function () {
 				}
 			}
 
-			// save updated linked region borders to object
+			// Save updated linked region borders to object
 			if ( recursionLevel === 0 && repeating === false ) {
 				this.bordersDown = bordersDownNext;
 				this.bordersUp = bordersUpNext;
 			}
 
-			// merge local updated linked region borders into object
+			// Merge local updated linked region borders into object
 			else {
 				this.bordersDown = this.bordersDown.concat( bordersDownNext );
 				this.bordersUp = this.bordersUp.concat( bordersUpNext );
@@ -2098,8 +2106,13 @@ var WikEdDiff = function () {
 		this.setFixed();
 
 		// Convert groups to insertions/deletions if maximum block length is too short
+		// Only for more complex texts that actually have blocks of minimum block length
 		var unlinkCount = 0;
-		if ( this.config.unlinkBlocks === true && this.config.blockMinLength > 0 ) {
+		if (
+			this.config.unlinkBlocks === true &&
+			this.config.blockMinLength > 0 &&
+			this.maxWords >= this.config.blockMinLength
+		) {
 			if ( this.config.timer === true ) {
 				this.time( 'total unlinking' );
 			}
@@ -2118,6 +2131,7 @@ var WikEdDiff = function () {
 					this.slideGaps( this.oldText, this.newText );
 
 					// Repeat block detection from start
+					this.maxWords = 0;
 					this.getSameBlocks();
 					this.getSections();
 					this.getGroups();
@@ -2388,6 +2402,11 @@ var WikEdDiff = function () {
 					color:      null
 				} );
 				block = groupEnd;
+
+				// Set global word count of longest linked block
+				if ( maxWords > this.maxWords ) {
+					this.maxWords = maxWords;
+				}
 			}
 		}
 		if ( this.config.timer === true ) {
@@ -4345,7 +4364,7 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 		// IE / Mac fix
 		this.text = text.replace( /\r\n?/g, '\n');
 
-		// parse and count words and chunks for identification of unique real words
+		// Parse and count words and chunks for identification of unique real words
 		if ( this.parent.config.timer === true ) {
 			this.parent.time( 'wordParse' );
 		}
@@ -4367,16 +4386,16 @@ WikEdDiff.WikEdDiffText = function ( text, parent ) {
 	 */
 	this.wordParse = function ( regExp ) {
 
-		var words = this.text.match( regExp );
-		if ( words !== null ) {
-			var wordsLength = words.length;
-			for (var i = 0; i < wordsLength; i ++) {
-				var wordCounter = this.words[ words[i] ];
-				if ( wordCounter === undefined ) {
-					wordCounter = 1;
+		var regExpMatch = this.text.match( regExp );
+		if ( regExpMatch !== null ) {
+			var matchLength = regExpMatch.length;
+			for (var i = 0; i < matchLength; i ++) {
+				var word = regExpMatch[i];
+				if ( Object.prototype.hasOwnProperty.call( this.words, word ) === false ) {
+					this.words[word] = 1;
 				}
 				else {
-					wordCounter ++;
+					this.words[word] ++;
 				}
 			}
 		}
