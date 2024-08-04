@@ -368,7 +368,7 @@ var WikEdDiff = function () {
 			'font-weight: bold; background-color: #e8e8e8; ' +
 			'border-radius: 0.25em; padding: 0.2em 1px; margin: 0 1px; ' +
 			'} ' +
-			'.wikEdDiffBlock { } ' +
+			'.wikEdDiffBlock  { background-color: #000; } ' +
 			'.wikEdDiffBlock0 { background-color: #ffff80; } ' +
 			'.wikEdDiffBlock1 { background-color: #d0ff80; } ' +
 			'.wikEdDiffBlock2 { background-color: #ffd8f0; } ' +
